@@ -25,7 +25,7 @@
     .grid-main { display:grid; grid-template-columns:1.25fr .95fr; gap:10px; align-items:start; }
     @media (max-width:820px) { .grid-main { grid-template-columns:1fr; } }
     .card-box { background:var(--surface); border:1px solid #2e2e32; border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:8px; }
-    .sec-title { font-size:12px; text-transform:uppercase; letter-spacing:.6px; color:var(--orange); font-weight:800; display:flex; justify-content:space-between; align-items:center; }
+    .sec-title { font-size:12px; text-transform:uppercase; letter-spacing:.6px; color:var(--orange); font-weight:800; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
     .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
     .row3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
     @media (max-width:560px) { .row2, .row3 { grid-template-columns:1fr; } }
@@ -138,7 +138,7 @@
 
       <div class="card-box">
         <div class="sec-title">
-          <span>C · Calculadora física</span>
+          <span>C · Calculadora principal</span>
           <button type="button" class="chip" id="btnKeepBase">Base: 0</button>
         </div>
         <div class="row2">
@@ -206,24 +206,42 @@
           <div><label class="lbl">Variedad base</label><select id="varBase"></select></div>
           <div><label class="lbl">Formato de maceta</label><select id="potBase"></select></div>
         </div>
-        <div class="note" id="calcSummary">Capacidad física: 0 · Plantas tramos: 0 · Diferencia: 0</div>
+        <div class="note" id="calcSummary">Sin medidas base (0×0 oculto) · 18pm</div>
       </div>
 
       <div class="card-box">
-        <div class="sec-title">D · Tramos y variedades (toma variedad/maceta/PM de arriba)</div>
-        <div class="row3">
-          <div><label class="lbl">Posición</label><select id="trPos"><option>Fondo</option><option>Medio</option><option>Frente</option><option>Suelto</option></select></div>
-          <div><label class="lbl">Plantas contadas</label><input type="number" id="trQty" min="0" placeholder="Ej: 440"></div>
-          <div><label class="lbl">Procedencia / grupo</label><input type="text" id="trOrigen" placeholder="Lote / cámara / nave"></div>
+        <div class="sec-title">
+          <span>D · Variedad única o por tramos</span>
+          <label class="check" style="padding:4px 8px;font-size:11px;text-transform:none;">
+            <input type="checkbox" id="useTramosMode" style="width:15px;height:15px;"> Usar tramos mixtos (variedades distintas)
+          </label>
+        </div>
+        <div id="modoBaseInfo" class="note">
+          Modo principal activo: todo el cantero se carga con la <strong>Variedad base</strong>, <strong>Formato de maceta</strong> y <strong>capacidad física</strong> de arriba.
         </div>
         <div class="row2">
           <label class="check"><input type="checkbox" id="trDefinitivo" checked> Plantas en definitivo (entran al stock)</label>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn primary" style="flex:1;" id="btnAddTramo">+ Tramo</button>
-            <button type="button" class="btn" id="btnClearTramos">Limpiar</button>
-          </div>
+          <input type="text" id="trOrigen" placeholder="Procedencia / lote / cámara (opcional)">
         </div>
-        <div id="tramosList" style="display:flex;flex-direction:column;gap:5px;"></div>
+        <div id="tramosBuilder" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="row3">
+            <div>
+              <label class="lbl">Posición</label>
+              <select id="trPos">
+                <option value="Fondo">Fondo</option>
+                <option value="Centro">Centro</option>
+                <option value="Frente">Frente</option>
+                <option value="Suelto">Suelto</option>
+              </select>
+            </div>
+            <div><label class="lbl">Plantas contadas</label><input type="number" id="trQty" min="0" placeholder="Ej: 440"></div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <button type="button" class="btn primary" style="flex:1;" id="btnAddTramo">+ Tramo</button>
+              <button type="button" class="btn" id="btnClearTramos">Limpiar</button>
+            </div>
+          </div>
+          <div id="tramosList" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
       </div>
 
       <div class="actions-bar">
@@ -323,7 +341,7 @@ const VAR_COLORS = {
   OLIANA:{bg:"#e8effa",fg:"#111"}, OLMEDO:{bg:"#e8effa",fg:"#111"}, NABALI:{bg:"#ff0000",fg:"#fff"}
 };
 const HEIGHT_CATS = ["≥60 cm","≥50 y <60 cm","≥40 y <50 cm","≥30 y <40 cm","≥20 y <30 cm","<20 cm"];
-const POS_ORDER = { Fondo:0, Medio:1, Frente:2, Suelto:3 };
+const POS_ORDER = { Fondo:0, Centro:1, Medio:1, Frente:2, Suelto:3 };
 
 const $ = id => document.getElementById(id);
 const fmt = n => new Intl.NumberFormat("es-AR").format(Math.round(+n || 0));
@@ -339,9 +357,9 @@ const varStyle = v => { const k = normVar(v); return k ? (VAR_COLORS[k] || hashC
 let state = {
   cap: 18,
   keepBase: false,
-  savedBase: { w:0, l:0 },
   lado: "Izquierdo",
   ori: "Horizontal",
+  useTramosMode: false,
   editId: null,
   tramos: [],
   heights: HEIGHT_CATS.map(cat => ({ cat, status:"PENDIENTE", count:"", pctEst:"" })),
@@ -379,10 +397,7 @@ function adapterPredictivoControlNaves(rows, totalBase) {
       const pctEst = r.pctEst === "" ? 0 : +r.pctEst;
       const estQty = Math.round((totalBase * pctEst) / 100);
       return {
-        ...r,
-        count,
-        pctEst,
-        estQty,
+        ...r, count, pctEst, estQty,
         predQty: count || estQty,
         predPct: totalBase > 0 ? Math.round(((count || estQty) / totalBase) * 100) : 0
       };
@@ -395,8 +410,9 @@ function calcCapacity() {
   const w = +$("w").value || 0, l = +$("l").value || 0, m = +$("m").value || 0, s = +$("s").value || 0;
   const capPhys = Math.max(0, (w * l + m) * state.cap + s);
   const trSum = state.tramos.reduce((a, t) => a + (+t.qty || 0), 0);
-  const totalPlants = trSum || capPhys;
-  return { w, l, m, s, capPhys, trSum, totalPlants, diff: capPhys - trSum };
+  const hasTramos = state.useTramosMode && state.tramos.length > 0;
+  const totalPlants = hasTramos ? trSum : capPhys;
+  return { w, l, m, s, capPhys, trSum, hasTramos, totalPlants, diff: capPhys - trSum };
 }
 
 function buildScale(rec) {
@@ -407,7 +423,7 @@ function buildScale(rec) {
   const sum = segs.reduce((a, x) => a + x.qty, 0);
   if (segs.length < 2 || sum <= 0) {
     const st = varStyle(rec.varBase);
-    return { bg: st.bg, legend: rec.varBase || "Sin variedad", dir: "90deg" };
+    return { bg: st.bg, legend: rec.varBase || "Sin variedad" };
   }
   const isRight = rec.lado === "Derecho";
   const ordered = isRight ? [...segs].reverse() : segs;
@@ -429,9 +445,7 @@ function getTargets() {
   const cant = Math.max(1, +$("cantCanteros").value || 1);
   if ($("provCheck").checked) return [$("provDesc").value.trim() || "Ubicación provisional"];
   const nums = Array.from({ length: cant }, (_, i) => num + i);
-  if ($("dosLados").checked) {
-    return nums.flatMap(n => [`${nave} · Izq ${n}`, `${nave} · Der ${n}`]);
-  }
+  if ($("dosLados").checked) return nums.flatMap(n => [`${nave} · Izq ${n}`, `${nave} · Der ${n}`]);
   const sideShort = state.lado === "Izquierdo" ? "Izq" : (state.lado === "Derecho" ? "Der" : "Cent.");
   return nums.map(n => `${nave} · ${sideShort} ${n}`);
 }
@@ -443,10 +457,20 @@ function render() {
   $("btnKeepBase").textContent = state.keepBase ? "Mantener base" : "Base: 0";
   $("btnKeepBase").classList.toggle("active", state.keepBase);
 
+  $("useTramosMode").checked = state.useTramosMode;
+  $("tramosBuilder").classList.toggle("hidden", !state.useTramosMode);
+  $("modoBaseInfo").classList.toggle("hidden", state.useTramosMode);
+
   const hasBaseDims = c.w > 0 || c.l > 0 || c.m !== 0 || c.s !== 0;
-  $("calcSummary").textContent = hasBaseDims
-    ? `${c.w}×${c.l} · ${state.cap}pm · ${state.ori} · Cap. física: ${fmt(c.capPhys)} · Tramos: ${fmt(c.trSum)} · Dif.: ${fmt(c.diff)}`
-    : `Sin medidas base (0×0 oculto) · ${state.cap}pm · Tramos: ${fmt(c.trSum)}`;
+  if (hasBaseDims) {
+    $("calcSummary").textContent = c.hasTramos
+      ? `${c.w}×${c.l} · ${state.cap}pm · ${state.ori} · Cap. física: ${fmt(c.capPhys)} · Tramos: ${fmt(c.trSum)} · Dif.: ${fmt(c.diff)}`
+      : `${c.w}×${c.l} · ${state.cap}pm · ${state.ori} · Total cantero (1 variedad): ${fmt(c.capPhys)}`;
+  } else {
+    $("calcSummary").textContent = c.hasTramos
+      ? `Sin medidas base · ${state.cap}pm · Tramos: ${fmt(c.trSum)}`
+      : `Sin medidas base · ${state.cap}pm`;
+  }
 
   $("capChips").innerHTML = CAPS_DEMO.map(v => `<button type="button" class="chip${v === state.cap ? " active" : ""}" data-cap="${v}">${v}</button>`).join("");
 
@@ -458,14 +482,10 @@ function render() {
     </div>`;
   }).join("");
 
-  const bajasAct = +$("bajasAct").value || 0;
-  const bajasEst = +$("bajasEst").value || 0;
-  const sbCont = +$("sbCont").value || 0;
-  const tutCont = +$("tutCont").value || 0;
   $("kpiCap").textContent = fmt(c.capPhys);
-  $("kpiPlants").textContent = fmt(c.trSum || c.capPhys);
-  $("kpiBajas").textContent = `${fmt(bajasAct)} / ${bajasEst}%`;
-  $("kpiFlags").textContent = `${fmt(sbCont)} / ${fmt(tutCont)}`;
+  $("kpiPlants").textContent = fmt(c.totalPlants);
+  $("kpiBajas").textContent = `${fmt(+$("bajasAct").value || 0)} / ${+$("bajasEst").value || 0}%`;
+  $("kpiFlags").textContent = `${fmt(+$("sbCont").value || 0)} / ${fmt(+$("tutCont").value || 0)}`;
 
   const izq = [], der = [], prov = [];
   const varTotals = {};
@@ -510,7 +530,7 @@ function render() {
 
   $("resumenTxt").value = [
     "CONTROL NAVES — PRUEBA ALTA DE CANTEROS",
-    `Registros: ${state.records.length} | Cap. física actual: ${fmt(c.capPhys)} | Tramos: ${fmt(c.trSum)}`,
+    `Registros: ${state.records.length} | Cap. física actual: ${fmt(c.capPhys)} | Total actual: ${fmt(c.totalPlants)}`,
     ...state.records.map(r => `- ${r.label} [${r.draft ? "BORRADOR" : "STOCK"}]: ${fmt(r.total)} (${(r.tramos||[]).map(t=>`${t.pos}:${t.varName} ${t.qty}`).join(", ")})`)
   ].join("\n");
 
@@ -523,8 +543,10 @@ function saveRecords(exitAfter, asDraft) {
   const targets = getTargets();
   const baseVar = $("varBase").value;
   const potName = $("potBase").value;
-  const tramosCopy = state.tramos.map(t => ({ ...t }));
-  const total = c.trSum || c.capPhys;
+  const effectiveTramos = (state.useTramosMode && state.tramos.length)
+    ? state.tramos.map(t => ({ ...t }))
+    : (c.capPhys > 0 ? [{ pos:"Fondo", varName:baseVar, potName, qty:c.capPhys, definitivo:$("trDefinitivo").checked, origen:$("trOrigen").value.trim() }] : []);
+  const total = (state.useTramosMode && state.tramos.length) ? c.trSum : c.capPhys;
 
   if (state.editId) {
     const idx = state.records.findIndex(r => r.id === state.editId);
@@ -533,7 +555,7 @@ function saveRecords(exitAfter, asDraft) {
         ...state.records[idx],
         label: targets[0], lado: state.lado, provisional: $("provCheck").checked,
         w: c.w, l: c.l, m: c.m, s: c.s, cap: state.cap, ori: state.ori,
-        varBase: baseVar, potName, tramos: tramosCopy, total, draft: asDraft
+        varBase: baseVar, potName, tramos: effectiveTramos, total, draft: asDraft
       };
     }
     state.editId = null;
@@ -545,7 +567,7 @@ function saveRecords(exitAfter, asDraft) {
         fecha: $("fechaOp").value, nave: $("naveSel").value, label,
         lado: state.lado, provisional: $("provCheck").checked,
         w: c.w, l: c.l, m: c.m, s: c.s, cap: state.cap, ori: state.ori,
-        varBase: baseVar, potName, tramos: tramosCopy.map(t => ({ ...t })),
+        varBase: baseVar, potName, tramos: effectiveTramos.map(t => ({ ...t })),
         total, draft: asDraft, statsScope: $("statScope").value,
         stats: {
           bajasAct: +$("bajasAct").value || 0, bajasEst: +$("bajasEst").value || 0,
@@ -573,7 +595,7 @@ function loadDemoData() {
       w:10, l:4, m:0, s:0, cap:18, ori:"Horizontal", varBase:"CORATINA", potName:"Alber", total:900,
       tramos:[
         { pos:"Fondo", varName:"CORATINA", potName:"Alber", qty:360, definitivo:true, origen:"Cámara 1" },
-        { pos:"Medio", varName:"I18", potName:"Alber", qty:180, definitivo:true, origen:"Inv.-01" },
+        { pos:"Centro", varName:"I18", potName:"Alber", qty:180, definitivo:true, origen:"Inv.-01" },
         { pos:"Frente", varName:"CORATINA", potName:"Alber", qty:360, definitivo:true, origen:"Cámara 1" }
       ]
     },
@@ -600,8 +622,8 @@ function runQaChecks() {
     ["Aislamiento de storage (no usa canteros_express_v1)", STORAGE_KEY !== "canteros_express_v1"],
     ["Paleta oficial CORATINA / ARAUCO / I18 / NABALI", Boolean(VAR_COLORS.CORATINA && VAR_COLORS.ARAUCO && VAR_COLORS.I18 && VAR_COLORS.NABALI)],
     ["Orientación Izq 90° y Der 270° en buildScale", buildScale({ lado:"Derecho", tramos:[{pos:"Fondo",varName:"ARAUCO",qty:10},{pos:"Frente",varName:"I18",qty:10}] }).bg.includes("270deg")],
-    ["Motor alturas distingue PENDIENTE y 0", adapterPredictivoControlNaves(state.heights, 100).remainingPct === 100],
-    ["Flujo continuo sin cierre automático", typeof saveRecords === "function"]
+    ["Orden Fondo / Centro / Frente / Suelto", POS_ORDER.Fondo < POS_ORDER.Centro && POS_ORDER.Centro < POS_ORDER.Frente],
+    ["Motor alturas distingue PENDIENTE y 0", adapterPredictivoControlNaves(state.heights, 100).remainingPct === 100]
   ];
   $("qaResults").innerHTML = checks.map(([name, ok]) => `<div class="qa-item"><span>${esc(name)}</span><span class="${ok?"pass":""}">${ok?"OK":"FALLO"}</span></div>`).join("");
 }
@@ -616,6 +638,7 @@ document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () =>
   ["alta","stats","qa"].forEach(id => $(`tab-${id}`).classList.toggle("hidden", id !== t.dataset.tab));
   if (t.dataset.tab === "qa") runQaChecks();
 }));
+$("useTramosMode").addEventListener("change", e => { state.useTramosMode = e.target.checked; render(); });
 $("provCheck").addEventListener("change", () => { $("provDesc").disabled = !$("provCheck").checked; render(); });
 document.querySelectorAll("#ladoSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
   state.lado = b.dataset.lado;
@@ -664,6 +687,7 @@ $("tab-alta").addEventListener("click", e => {
     if (!r) return;
     state.editId = r.id; state.lado = r.lado; state.ori = r.ori; state.cap = r.cap;
     state.tramos = (r.tramos || []).map(t => ({ ...t }));
+    state.useTramosMode = state.tramos.length > 1;
     $("w").value = r.w || 0; $("l").value = r.l || 0; $("m").value = r.m || 0; $("s").value = r.s || 0;
     $("varBase").value = r.varBase || "CORATINA"; $("potBase").value = r.potName || "Alber";
     $("provCheck").checked = Boolean(r.provisional); $("provDesc").disabled = !r.provisional;
