@@ -15,8 +15,8 @@
     button, input, select, textarea { font:inherit; }
     button { cursor:pointer; touch-action:manipulation; }
     .app { max-width:780px; margin:auto; padding:max(10px,env(safe-area-inset-top)) 12px 96px; display:flex; flex-direction:column; gap:8px; }
-    .bar { display:grid; grid-template-columns:1fr auto auto auto auto auto auto; gap:6px; align-items:center; }
-    @media (max-width:700px) { .bar { grid-template-columns:repeat(3,1fr); } #naveSel { grid-column:1 / -1; } }
+    .bar { display:grid; grid-template-columns:1fr repeat(6,auto); gap:6px; align-items:center; }
+    @media (max-width:720px) { .bar { grid-template-columns:repeat(3,1fr); } #naveSel { grid-column:1 / -1; } }
     select, input.txt { height:44px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--white); padding:0 10px; font-weight:700; outline:none; width:100%; }
     .pill-btn { height:44px; padding:0 10px; border-radius:10px; border:1px solid var(--border); background:var(--surface2); color:var(--white); font-weight:700; font-size:12px; white-space:nowrap; }
     .pill-btn.active { background:var(--orange); color:#000; border-color:var(--orange); }
@@ -112,12 +112,12 @@
   <div class="bar">
     <select id="naveSel" aria-label="Nave o sección"></select>
     <button type="button" class="pill-btn" id="btnAddNave">+ Nave</button>
-    <button type="button" class="pill-btn" id="btnKeepBase" title="Alternar entre iniciar en 0 o mantener Ancho/Largo">Base: 0</button>
-    <button type="button" class="pill-btn active" id="btnViewNave">Nave</button>
-    <button type="button" class="pill-btn" id="btnViewAlturas">Alturas</button>
-    <button type="button" class="pill-btn" id="btnViewStats">Sin brotes / Bajas</button>
-    <button type="button" class="pill-btn" id="btnViewAll">Todas</button>
-    <button type="button" class="pill-btn" id="btnViewMotor">Motor v2</button>
+    <button type="button" class="pill-btn" id="btnKeepBase">Base: 0</button>
+    <button type="button" class="pill-btn active" data-view="nave">Nave</button>
+    <button type="button" class="pill-btn" data-view="alturas">Alturas</button>
+    <button type="button" class="pill-btn" data-view="stats">Sin brotes / Bajas</button>
+    <button type="button" class="pill-btn" data-view="all">Todas</button>
+    <button type="button" class="pill-btn" data-view="motor">Motor v2</button>
   </div>
 
   <div id="panelNave" style="display:flex;flex-direction:column;gap:8px;">
@@ -217,14 +217,7 @@
       <span>Base nave: <strong id="altBaseTotal">0</strong></span>
     </div>
     <table class="tbl">
-      <thead>
-        <tr>
-          <th>Rango</th>
-          <th>Estado</th>
-          <th>Cant.</th>
-          <th>% Est.</th>
-        </tr>
-      </thead>
+      <thead><tr><th>Rango</th><th>Estado</th><th>Cant.</th><th>% Est.</th></tr></thead>
       <tbody id="alturasBody"></tbody>
     </table>
     <div class="sub">
@@ -246,11 +239,7 @@
       <div class="box"><label>Tutoradas (cant.)</label><input id="stTutCont" type="number" min="0" value="0"></div>
       <div class="box" style="grid-column:1 / -1;">
         <label>Alcance del relevamiento</label>
-        <select id="stScope">
-          <option value="general">general</option>
-          <option value="muestra">muestra</option>
-          <option value="parcial">parcial</option>
-        </select>
+        <select id="stScope"><option value="general">general</option><option value="muestra">muestra</option><option value="parcial">parcial</option></select>
       </div>
     </div>
     <div class="sub">
@@ -316,14 +305,10 @@
 
 <script>
 "use strict";
-const KEY = "canteros_express_v1";
-const CN_SCHEMA_VERSION = 2;
+const KEY = "canteros_express_v1", CN_SCHEMA_VERSION = 2;
 const DEFAULT_CAPS = [18, 24, 12, 10];
 const DEFAULT_POTS = ["Alber","Maceta 7*7","Soplado 1L","Soplado 2L","Soplado 4L","Chasico","Funes"];
-const POT_ALIASES = {
-  alber:"Alber","maceta 7*7":"Maceta 7*7","soplado 1l":"Soplado 1L",
-  "soplado 2l":"Soplado 2L","soplado 4l":"Soplado 4L",chasico:"Chasico",funes:"Funes"
-};
+const POT_ALIASES = { alber:"Alber","maceta 7*7":"Maceta 7*7","soplado 1l":"Soplado 1L","soplado 2l":"Soplado 2L","soplado 4l":"Soplado 4L",chasico:"Chasico",funes:"Funes" };
 const VAR_COLORS = {
   ARAUCO:{bg:"#00ff00",fg:"#000"}, ARBEQUINA:{bg:"#d9c0cb",fg:"#111"}, I18:{bg:"#d9c0cb",fg:"#111"},
   ARBOSANA:{bg:"#f4ff00",fg:"#000"}, BARNEA:{bg:"#6d9eeb",fg:"#000"}, CORATINA:{bg:"#00ffff",fg:"#000"},
@@ -338,13 +323,10 @@ const DEFAULT_NAVES = [
   "Inv.-09","Inv.-10","Inv.-11","Inv.-12","Inv.-13","Inv.-14","Inv.-15",
   "Inv.-16 Sec.1","Inv.-16 Sec.2","Inv.-16 Sec.3",
   "Inv.-17 Sec.1","Inv.-17 Sec.2","Inv.-17 Sec.3","Inv.-17 Sec.4","Inv.-17 Sec.5","Inv.-17 Sec.6","Inv.-17 Sec.7",
-  "Rust.-1A","Rust.-1B","Rust.-1C",
-  "Rust.-2A","Rust.-2B","Rust.-2C","Rust.-2D","Rust.-2E","Rust.-2F",
+  "Rust.-1A","Rust.-1B","Rust.-1C","Rust.-2A","Rust.-2B","Rust.-2C","Rust.-2D","Rust.-2E","Rust.-2F",
   "Interv.-2/3","Interv.-3/4","Interv.-4/5","Interv.-5/6","Interv.-11/12","Interv.-12/13","Interv.-15/16","Interv.-2C/2D",
-  "Extensión - Rust.-2A Norte","Extensión - Rust.-2A Sur",
-  "Extensión - Rust.-2B Norte","Extensión - Rust.-2B Sur",
-  "Extensión - Rust.-2C Norte","Extensión - Rust.-2C Sur",
-  "Extensión - Rust.-2D Norte","Extensión - Rust.-2D Sur",
+  "Extensión - Rust.-2A Norte","Extensión - Rust.-2A Sur","Extensión - Rust.-2B Norte","Extensión - Rust.-2B Sur",
+  "Extensión - Rust.-2C Norte","Extensión - Rust.-2C Sur","Extensión - Rust.-2D Norte","Extensión - Rust.-2D Sur",
   "Extensión - Rust.-2E Norte","Extensión - Rust.-2E Sur"
 ];
 const CN_HEIGHT_CATS = ["≥60 cm","≥50 y <60 cm","≥40 y <50 cm","≥30 y <40 cm","≥20 y <30 cm","<20 cm"];
@@ -356,283 +338,201 @@ const fmt = n => new Intl.NumberFormat("es-AR").format(Math.round(+n || 0));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const normPot = p => { const s = String(p || "").trim().replace(/\s+/g, " "); return s ? (POT_ALIASES[s.toLowerCase()] || s) : "Alber"; };
 const normVar = v => String(v || "").trim().replace(/\s+/g, " ").toUpperCase();
-const cnNum_ = (v, fb = 0) => { const n = Number(v); return Number.isFinite(n) ? n : fb; };
-function hashColor(name) {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return { bg:`hsl(${h % 360} 78% 52%)`, fg:"#000" };
-}
-const varStyle = name => { const k = normVar(name); return k ? (VAR_COLORS[k] || hashColor(k)) : { bg:"#261a06", fg:"#fff" }; };
+const num = (v, fb = 0) => { const n = Number(v); return Number.isFinite(n) ? n : fb; };
 const sumItems = items => (items || []).reduce((a, b) => a + (+b.total || 0), 0);
 const makeId = () => `${Date.now().toString(36)}_${Math.random().toString(36).slice(2,7)}`;
 const clone = obj => (typeof structuredClone === "function" ? structuredClone(obj) : JSON.parse(JSON.stringify(obj)));
 
-let cap = 18, editId = null, draftId = null, snap = null, tmr = null, tramos = [];
-let savedBase = { w:0, l:0 };
-let db = {
-  active: "Inv.-01",
-  keepBase: false,
-  baseEsReferencia: false,
-  caps: [...DEFAULT_CAPS],
-  pots: [...DEFAULT_POTS],
-  variedades: [...DEFAULT_VARIEDADES],
-  naves: { "Inv.-01": { loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:{ bajasAct:0, bajasEst:0, sbCont:0, tutCont:0, scope:"general" }, heights:cnNormalizeHeights_([]) } }
-};
+function varStyle(name) {
+  const k = normVar(name);
+  if (!k) return { bg:"#261a06", fg:"#fff" };
+  if (VAR_COLORS[k]) return VAR_COLORS[k];
+  let h = 0;
+  for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+  return { bg:`hsl(${h % 360} 78% 52%)`, fg:"#000" };
+}
 
-function cnNormalizeHeights_(raw) {
+function normHeights(raw) {
   return CN_HEIGHT_CATS.map((cat, idx) => {
     const it = Array.isArray(raw) && raw[idx] ? raw[idx] : {};
-    const status = CN_HEIGHT_STATUSES.includes(it.status) ? it.status : "PENDIENTE";
-    const count = it.count === "" || it.count === null || it.count === undefined ? "" : Math.max(0, cnNum_(it.count, 0));
-    const pctEst = it.pctEst === "" || it.pctEst === null || it.pctEst === undefined ? "" : Math.max(0, cnNum_(it.pctEst, 0));
-    return { cat, status, count, pctEst };
+    return {
+      cat,
+      status: CN_HEIGHT_STATUSES.includes(it.status) ? it.status : "PENDIENTE",
+      count: it.count === "" || it.count == null ? "" : Math.max(0, num(it.count, 0)),
+      pctEst: it.pctEst === "" || it.pctEst == null ? "" : Math.max(0, num(it.pctEst, 0))
+    };
   });
 }
 
-function cnNormalizeStats_(raw) {
+function normStats(raw) {
   const s = raw || {};
   return {
-    bajasAct: Math.max(0, cnNum_(s.bajasAct, 0)),
-    bajasEst: Math.max(0, cnNum_(s.bajasEst, 0)),
-    sbCont: Math.max(0, cnNum_(s.sbCont, 0)),
-    tutCont: Math.max(0, cnNum_(s.tutCont, 0)),
+    bajasAct: Math.max(0, num(s.bajasAct, 0)),
+    bajasEst: Math.max(0, num(s.bajasEst, 0)),
+    sbCont: Math.max(0, num(s.sbCont, 0)),
+    tutCont: Math.max(0, num(s.tutCont, 0)),
     scope: ["general","muestra","parcial"].includes(s.scope) ? s.scope : "general"
   };
 }
 
-function computeCanteroMath_(input, options) {
-  const opts = options || {};
-  const f = (input && input.fisico) || input || {};
-  const w = Math.max(0, cnNum_(f.w, 0));
-  const l = Math.max(0, cnNum_(f.l, 0));
-  const m = cnNum_(f.m, 0);
-  const s = cnNum_(f.s, 0);
-  const cVal = Math.max(0, cnNum_(input && input.cap != null ? input.cap : f.cap, 18));
-  const ori = (input && input.ori) || f.ori || "Hor.";
-  const potBase = normPot((input && input.pot) || f.potName || f.pot);
-  const varBase = normVar((input && input.varName) || f.varBase || f.v1Name);
-  const baseRef = Boolean(opts.baseEsReferencia != null ? opts.baseEsReferencia : (input && input.baseEsReferencia));
+function computeCanteroMath(input, options = {}) {
+  const f = input?.fisico || input || {};
+  const w = Math.max(0, num(f.w, 0)), l = Math.max(0, num(f.l, 0)), m = num(f.m, 0), s = num(f.s, 0);
+  const cVal = Math.max(0, num(input?.cap ?? f.cap, 18));
+  const ori = input?.ori || f.ori || "Hor.";
+  const potBase = normPot(input?.pot || f.potName || f.pot);
+  const varBase = normVar(input?.varName || f.varBase || f.v1Name);
+  const baseRef = Boolean(options.baseEsReferencia ?? input?.baseEsReferencia);
+  const effTrays = w * l + m, base = effTrays * cVal, capPhysical = Math.round(base + s);
 
-  const effTrays = w * l + m;
-  const base = effTrays * cVal;
-  const capPhysical = Math.round(base + s);
-
-  const rawTramos = Array.isArray(input && input.tramos) ? input.tramos : [];
-  const normTramos = rawTramos.map(t => {
+  const tramosNorm = (Array.isArray(input?.tramos) ? input.tramos : []).map(t => {
     const pos = Object.prototype.hasOwnProperty.call(POS_ORDER, t.pos) ? t.pos : "Tramo";
-    const tw = Math.max(0, cnNum_(t.w, 0));
-    const tl = Math.max(0, cnNum_(t.l, 0));
-    const pmDelta = cnNum_(t.pmDelta, 0);
-    const loose = cnNum_(t.loose, 0);
-    const tCap = Math.max(0, cnNum_(t.cap, cVal));
-    const hasDims = tw > 0 || tl > 0 || pmDelta !== 0 || loose !== 0;
-    const qty = Math.round(hasDims ? ((tw && tl ? tw * tl : 0) + pmDelta) * tCap + loose : cnNum_(t.qty, 0));
-    return {
-      pos, w: tw, l: tl, pmDelta, loose, cap: tCap,
-      ori: t.ori || ori,
-      potName: normPot(t.potName || potBase),
-      varName: normVar(t.varName || varBase),
-      definitivo: t.definitivo !== false,
-      origen: String(t.origen || "").trim(),
-      label: t.label || `${pos} ${qty}`,
-      qty
-    };
+    const tw = Math.max(0, num(t.w, 0)), tl = Math.max(0, num(t.l, 0)), pmDelta = num(t.pmDelta, 0), loose = num(t.loose, 0);
+    const tCap = Math.max(0, num(t.cap, cVal));
+    const qty = Math.round((tw || tl || pmDelta || loose) ? ((tw && tl ? tw * tl : 0) + pmDelta) * tCap + loose : num(t.qty, 0));
+    return { pos, w:tw, l:tl, pmDelta, loose, cap:tCap, ori:t.ori||ori, potName:normPot(t.potName||potBase), varName:normVar(t.varName||varBase), definitivo:t.definitivo!==false, origen:String(t.origen||"").trim(), label:t.label||`${pos} ${qty}`, qty };
   }).sort((a, b) => (POS_ORDER[a.pos] ?? 9) - (POS_ORDER[b.pos] ?? 9));
 
-  const tramosSum = normTramos.reduce((a, t) => a + t.qty, 0);
-  const stockDefTramos = normTramos.reduce((a, t) => a + (t.definitivo ? t.qty : 0), 0);
-  const total = !normTramos.length ? capPhysical : (baseRef ? tramosSum : capPhysical + tramosSum);
-
-  return { w, l, m, s, cap: cVal, effTrays, base, capPhysical, tramos: normTramos, tramosSum, stockDefTramos, total };
+  const tramosSum = tramosNorm.reduce((a, t) => a + t.qty, 0);
+  const stockDefTramos = tramosNorm.reduce((a, t) => a + (t.definitivo ? t.qty : 0), 0);
+  const total = !tramosNorm.length ? capPhysical : (baseRef ? tramosSum : capPhysical + tramosSum);
+  return { w, l, m, s, cap:cVal, effTrays, base, capPhysical, tramos:tramosNorm, tramosSum, stockDefTramos, total };
 }
 
 function validateAndMapControlNavesV2(input) {
   const errors = [], warnings = [];
-  let payload = input;
-  if (typeof input === "string") {
-    try { payload = JSON.parse(input); }
-    catch (_) { return { ok:false, errors:["JSON inválido."], warnings:[], meta:null, sheets:null }; }
-  }
-  if (!payload || typeof payload !== "object") return { ok:false, errors:["Payload inválido."], warnings:[], meta:null, sheets:null };
+  const payload = typeof input === "string" ? (() => { try { return JSON.parse(input); } catch (_) { return null; } })() : input;
+  if (!payload || typeof payload !== "object") return { ok:false, errors:["Payload/JSON inválido."], warnings, meta:null, sheets:null };
   if (payload.schemaVersion !== CN_SCHEMA_VERSION) errors.push(`Versión incompatible: se esperaba ${CN_SCHEMA_VERSION}.`);
   if (!Array.isArray(payload.records)) errors.push("records debe ser un arreglo.");
   if (errors.length) return { ok:false, errors, warnings, meta:null, sheets:null };
 
-  const baseRef = Boolean(payload.config && payload.config.baseEsReferencia);
-  const target = payload.targetSheetSchema || {};
-  const cargaSheet = target.cargaNavesSheet || "CARGA_NAVES";
-  const centralSheet = target.centralSheet || "CENTRAL";
-  const tableroSheet = target.tableroSheet || "TABLERO";
-  const historialSheet = target.historialSheet || "HISTORIAL_RELEVAMIENTOS";
-
-  const cargaRows = [], centralRows = [], historialRows = [], tableroMap = {};
-  const seen = new Set();
+  const baseRef = Boolean(payload.config?.baseEsReferencia);
+  const cargaRows = [], centralRows = [], historialRows = [], tableroMap = {}, seen = new Set();
 
   payload.records.forEach((rec, i) => {
-    const label = (rec && rec.label) || `registro[${i}]`;
-    const id = String((rec && rec.id) || "").trim();
+    const label = rec?.label || `registro[${i}]`, id = String(rec?.id || "").trim();
     if (!id) { errors.push(`${label}: falta id.`); return; }
     if (seen.has(id)) warnings.push(`${label}: id duplicado '${id}'.`);
     seen.add(id);
 
     const isDraft = Boolean(rec.draft || rec._draft);
-    const math = computeCanteroMath_(rec, { baseEsReferencia: baseRef });
-    const varBase = normVar(rec.varName || (rec.fisico && rec.fisico.varBase) || rec.v1Name);
-    const potBase = normPot(rec.pot || (rec.fisico && rec.fisico.potName) || "Alber");
-    const stats = cnNormalizeStats_(rec.stats);
+    const math = computeCanteroMath(rec, { baseEsReferencia: baseRef });
+    const varBase = normVar(rec.varName || rec.fisico?.varBase || rec.v1Name);
+    const potBase = normPot(rec.pot || rec.fisico?.potName || "Alber");
+    const stats = normStats(rec.stats);
 
-    if (math.tramos.length) {
+    if (rec.summaryOnly) {
+      // Registro solo de relevamiento para naves sin canteros cargados
+    } else if (math.tramos.length) {
       math.tramos.forEach(t => {
-        cargaRows.push({
-          id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izq",
-          provisional:Boolean(rec.provisional), draft:isDraft, posicion:t.pos, variedad:t.varName,
-          maceta:t.potName, cantidad:t.qty, definitivo:t.definitivo, origen:t.origen,
-          cap_fisica_base:math.capPhysical, orientacion:t.ori
-        });
+        cargaRows.push({ id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izq", provisional:Boolean(rec.provisional), draft:isDraft, posicion:t.pos, variedad:t.varName, maceta:t.potName, cantidad:t.qty, definitivo:t.definitivo, origen:t.origen, cap_fisica_base:math.capPhysical, orientacion:t.ori });
         if (t.definitivo && !isDraft && t.varName) tableroMap[t.varName] = (tableroMap[t.varName] || 0) + t.qty;
       });
-      if (!baseRef && !isDraft && math.capPhysical > 0 && varBase) {
-        tableroMap[varBase] = (tableroMap[varBase] || 0) + math.capPhysical;
-      }
+      if (!baseRef && !isDraft && math.capPhysical > 0 && varBase) tableroMap[varBase] = (tableroMap[varBase] || 0) + math.capPhysical;
     } else if (math.capPhysical > 0) {
-      cargaRows.push({
-        id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izq",
-        provisional:Boolean(rec.provisional), draft:isDraft, posicion:"Fondo", variedad:varBase,
-        maceta:potBase, cantidad:math.capPhysical, definitivo:true, origen:"",
-        cap_fisica_base:math.capPhysical, orientacion:math.ori
-      });
+      cargaRows.push({ id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izq", provisional:Boolean(rec.provisional), draft:isDraft, posicion:"Fondo", variedad:varBase, maceta:potBase, cantidad:math.capPhysical, definitivo:true, origen:"", cap_fisica_base:math.capPhysical, orientacion:math.ori });
       if (!isDraft && varBase) tableroMap[varBase] = (tableroMap[varBase] || 0) + math.capPhysical;
     }
 
-    const heights = cnNormalizeHeights_(rec.heights || stats.heights);
+    const heights = normHeights(rec.heights || stats.heights);
     let sumPct = 0, sumCnt = 0;
-    heights.forEach(h => { if (h.status !== "NO_APLICA") { sumPct += cnNum_(h.pctEst, 0); sumCnt += cnNum_(h.count, 0); } });
+    heights.forEach(h => { if (h.status !== "NO_APLICA") { sumPct += num(h.pctEst, 0); sumCnt += num(h.count, 0); } });
     if (sumPct > 100) warnings.push(`${label}: alturas % > 100 (${sumPct}%).`);
-    if (sumCnt > math.total) warnings.push(`${label}: alturas cant (${sumCnt}) > total (${math.total}).`);
-    if (stats.bajasAct > math.total) warnings.push(`${label}: bajas actuales (${stats.bajasAct}) > total (${math.total}).`);
+    if (!rec.summaryOnly && sumCnt > math.total) warnings.push(`${label}: alturas cant (${sumCnt}) > total (${math.total}).`);
+    if (!rec.summaryOnly && stats.bajasAct > math.total) warnings.push(`${label}: bajas actuales (${stats.bajasAct}) > total (${math.total}).`);
 
     centralRows.push({
-      id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izq",
-      provisional:Boolean(rec.provisional), estado:isDraft?"BORRADOR":"ACTIVO",
-      w:math.w, l:math.l, m:math.m, s:math.s, cap_pm:math.cap,
+      id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izq", provisional:Boolean(rec.provisional),
+      estado:isDraft?"BORRADOR":"ACTIVO", w:math.w, l:math.l, m:math.m, s:math.s, cap_pm:math.cap,
       cap_fisica:math.capPhysical, tramos_total:math.tramosSum, plantas_reales:math.total,
-      stock_definitivo:isDraft?0:(baseRef&&math.tramos.length?math.stockDefTramos:math.total),
+      stock_definitivo:isDraft||rec.summaryOnly?0:(baseRef&&math.tramos.length?math.stockDefTramos:math.total),
       bajas_act:stats.bajasAct, bajas_est_pct:stats.bajasEst, sin_brotes:stats.sbCont, tutoradas:stats.tutCont,
       updated_at:rec.updatedAt || new Date().toISOString()
     });
-    historialRows.push({
-      id_cantero:id, label, fecha_relevamiento:rec.fecha||"", alcance:stats.scope,
-      total_base:math.total, alturas_pct_sum:sumPct, alturas_count_sum:sumCnt,
-      alturas_json:JSON.stringify(heights), exported_at:payload.exportedAt || new Date().toISOString()
-    });
+    historialRows.push({ id_cantero:id, label, fecha_relevamiento:rec.fecha||"", alcance:stats.scope, total_base:math.total, alturas_pct_sum:sumPct, alturas_count_sum:sumCnt, alturas_json:JSON.stringify(heights), exported_at:payload.exportedAt || new Date().toISOString() });
   });
 
-  const tableroRows = Object.entries(tableroMap)
-    .sort((a, b) => b[1] - a[1])
-    .map(([variedad, stock_definitivo]) => ({ variedad, stock_definitivo }));
-
-  return {
-    ok:errors.length===0, errors, warnings,
-    meta:{ schemaVersion:payload.schemaVersion, baseEsReferencia:baseRef, recordsCount:payload.records.length, cargaNavesCount:cargaRows.length },
-    sheets:{ [cargaSheet]:cargaRows, [centralSheet]:centralRows, [tableroSheet]:tableroRows, [historialSheet]:historialRows }
-  };
+  const tableroRows = Object.entries(tableroMap).sort((a, b) => b[1] - a[1]).map(([variedad, stock_definitivo]) => ({ variedad, stock_definitivo }));
+  return { ok:!errors.length, errors, warnings, meta:{ schemaVersion:payload.schemaVersion, baseEsReferencia:baseRef, recordsCount:payload.records.length, cargaNavesCount:cargaRows.length }, sheets:{ CARGA_NAVES:cargaRows, CENTRAL:centralRows, TABLERO:tableroRows, HISTORIAL_RELEVAMIENTOS:historialRows } };
 }
+window.ControlNavesV2 = { computeCanteroMath, validateAndMapControlNavesV2 };
 
-window.ControlNavesV2 = { computeCanteroMath_, validateAndMapControlNavesV2 };
-
-const nave = () => {
-  const n = (db.naves[db.active] ||= { loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:cnNormalizeStats_({}), heights:cnNormalizeHeights_([]) });
-  n.stats = cnNormalizeStats_(n.stats);
-  n.heights = cnNormalizeHeights_(n.heights);
-  return n;
+let cap = 18, editId = null, draftId = null, snap = null, tmr = null, tramos = [], activeView = "nave";
+let savedBase = { w:0, l:0 };
+let db = {
+  active:"Inv.-01", keepBase:false, baseEsReferencia:false,
+  caps:[...DEFAULT_CAPS], pots:[...DEFAULT_POTS], variedades:[...DEFAULT_VARIEDADES],
+  naves:{ "Inv.-01":{ loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:normStats({}), heights:normHeights([]) } }
 };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(_){ toast("Aviso: sin espacio en almacenamiento local", null); } };
-const getVarSelectVal = selId => { const v = $(selId).value; return (v === "__NONE__" || v === "__NEW__") ? "" : v; };
-const hasMainCalcData = i => Boolean((+i.w || 0) || (+i.l || 0) || (+i.m || 0) || (+i.s || 0));
+
+function nave() {
+  const n = (db.naves[db.active] ||= { loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:normStats({}), heights:normHeights([]) });
+  n.stats = normStats(n.stats);
+  n.heights = normHeights(n.heights);
+  return n;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(_) { toast("Aviso: sin espacio local", null); } }
+const getVarSel = () => { const v = $("baseVarSel").value; return (v === "__NONE__" || v === "__NEW__") ? "" : v; };
+const hasMainCalc = i => Boolean((+i.w||0)||(+i.l||0)||(+i.m||0)||(+i.s||0));
 
 function getItemVarTotals(i) {
-  const totals = {};
-  const addQty = (name, qty) => { const v = normVar(name); const q = +qty || 0; if (v && q > 0) totals[v] = (totals[v] || 0) + q; };
-  const trList = Array.isArray(i.tramos) ? i.tramos : [];
-  if (trList.length) trList.forEach(t => addQty(t.varName, t.qty));
-  const trSum = trList.reduce((a, t) => a + (+t.qty || 0), 0);
-  const baseQty = (+i.total || 0) - trSum;
-  if (baseQty > 0) addQty(i.varName || i.v1Name || "SIN VAR.", baseQty);
+  const totals = {}, add = (name, qty) => { const v = normVar(name), q = +qty||0; if (v && q > 0) totals[v] = (totals[v]||0) + q; };
+  const tr = Array.isArray(i.tramos) ? i.tramos : [];
+  tr.forEach(t => add(t.varName, t.qty));
+  const baseQty = (+i.total||0) - tr.reduce((a, t) => a + (+t.qty||0), 0);
+  if (baseQty > 0) add(i.varName || i.v1Name || "SIN VAR.", baseQty);
   return totals;
 }
 
 function itemVarLabel(i) {
   const entries = Object.entries(getItemVarTotals(i)).sort((a, b) => b[1] - a[1]);
-  if (entries.length >= 2) {
-    const sum = entries.reduce((acc, [, q]) => acc + q, 0);
-    return entries.map(([v, q]) => `${v} ${Math.round((q / sum) * 100)}%`).join(" + ");
-  }
-  return entries.length === 1 ? entries[0][0] : (normVar(i.varName || i.v1Name) || "Sin var.");
+  if (entries.length >= 2) { const sum = entries.reduce((a, [, q]) => a + q, 0); return entries.map(([v, q]) => `${v} ${Math.round((q/sum)*100)}%`).join(" + "); }
+  return entries[0]?.[0] || normVar(i.varName || i.v1Name) || "Sin var.";
 }
 
 function buildCardScale(i) {
-  const trList = Array.isArray(i.tramos) ? i.tramos : [];
-  const segs = [];
-  if (trList.length) trList.forEach((t, idx) => { const v = normVar(t.varName), q = +t.qty || 0; if (v && q > 0) segs.push({ pos:t.pos||"Tramo", v, qty:q, idx }); });
-  const trSum = trList.reduce((a, t) => a + (+t.qty || 0), 0);
-  const baseQty = (+i.total || 0) - trSum;
-  if (baseQty > 0) segs.push({ pos:"Fondo", v:normVar(i.varName || i.v1Name || "SIN VAR."), qty:baseQty, idx:-1 });
+  const tr = Array.isArray(i.tramos) ? i.tramos : [], segs = [];
+  tr.forEach((t, idx) => { const v = normVar(t.varName), q = +t.qty||0; if (v && q > 0) segs.push({ pos:t.pos||"Tramo", v, qty:q, idx }); });
+  const baseQty = (+i.total||0) - tr.reduce((a, t) => a + (+t.qty||0), 0);
+  if (baseQty > 0) segs.push({ pos:"Fondo", v:normVar(i.varName||i.v1Name||"SIN VAR."), qty:baseQty, idx:-1 });
   segs.sort((a, b) => (POS_ORDER[a.pos] ?? 9) - (POS_ORDER[b.pos] ?? 9) || a.idx - b.idx);
-  const byVar = {}; segs.forEach(s => { byVar[s.v] = (byVar[s.v] || 0) + s.qty; });
-  const varEntries = Object.entries(byVar);
-  const segSum = varEntries.reduce((a, [, q]) => a + q, 0);
-  const fallbackVar = varEntries.sort((a, b) => b[1] - a[1])[0]?.[0] || normVar(i.varName || i.v1Name) || "";
-  const stBase = varStyle(fallbackVar);
-  if (varEntries.length < 2 || segSum <= 0) return { isScaled:false, bg:stBase.bg, fg:stBase.fg, border:stBase.bg, legend:"" };
-  const isRightSide = i.loc === "Der";
-  const orderedSegs = isRightSide ? [...segs].reverse() : segs;
+  const byVar = {}; segs.forEach(s => { byVar[s.v] = (byVar[s.v]||0) + s.qty; });
+  const entries = Object.entries(byVar), segSum = entries.reduce((a, [, q]) => a + q, 0);
+  const stBase = varStyle(entries.sort((a, b) => b[1] - a[1])[0]?.[0] || i.varName || "");
+  if (entries.length < 2 || segSum <= 0) return { isScaled:false, bg:stBase.bg, fg:stBase.fg, border:stBase.bg, legend:"" };
+  const isDer = i.loc === "Der", ordered = isDer ? [...segs].reverse() : segs;
   let acc = 0;
-  const stops = orderedSegs.map(s => { const start = acc; acc += (s.qty / segSum) * 100; return `${varStyle(s.v).bg} ${start.toFixed(1)}% ${acc.toFixed(1)}%`; });
-  const pctSummary = varEntries.sort((a, b) => b[1] - a[1]).map(([v, q]) => `${v} ${Math.round((q / segSum) * 100)}%`).join(" · ");
-  return { isScaled:true, bg:`linear-gradient(${isRightSide?"270deg":"90deg"}, ${stops.join(", ")})`, fg:"#fff", border:stBase.bg, legend:`${isRightSide?"Pasillo→Fondo":"Fondo→Pasillo"} · ${pctSummary}` };
+  const stops = ordered.map(s => { const start = acc; acc += (s.qty/segSum)*100; return `${varStyle(s.v).bg} ${start.toFixed(1)}% ${acc.toFixed(1)}%`; });
+  return { isScaled:true, bg:`linear-gradient(${isDer?"270deg":"90deg"}, ${stops.join(", ")})`, fg:"#fff", border:stBase.bg, legend:`${isDer?"Pasillo→Fondo":"Fondo→Pasillo"} · ${entries.sort((a,b)=>b[1]-a[1]).map(([v,q])=>`${v} ${Math.round((q/segSum)*100)}%`).join(" · ")}` };
 }
 
 function sanitizeDb(raw) {
   if (!raw || typeof raw !== "object" || !raw.naves || typeof raw.naves !== "object") return null;
   const cleanNaves = {};
   for (const [k, v] of Object.entries(raw.naves)) {
-    const name = String(k || "").trim();
+    const name = String(k||"").trim();
     if (!name || !v || typeof v !== "object") continue;
-    const items = Array.isArray(v.items) ? v.items.filter(i => i && Number.isFinite(+i.total)).map(i => ({
-      ...i, id:String(i.id || makeId()), total:Math.round(+i.total),
-      tramos:Array.isArray(i.tramos) ? i.tramos.map(t => ({ ...t, qty:Math.round(+t?.qty || 0) })) : []
-    })) : [];
     cleanNaves[name] = {
       loc:["Izq","Der","Cant."].includes(v.loc)?v.loc:"Izq",
       ori:["Hor.","Ver."].includes(v.ori)?v.ori:"Hor.",
       pot:normPot(v.pot),
-      items,
-      stats:cnNormalizeStats_(v.stats),
-      heights:cnNormalizeHeights_(v.heights)
+      items:Array.isArray(v.items)?v.items.filter(i=>i&&Number.isFinite(+i.total)).map(i=>({ ...i, id:String(i.id||makeId()), total:Math.round(+i.total), tramos:Array.isArray(i.tramos)?i.tramos.map(t=>({...t,qty:Math.round(+t?.qty||0)})):[] })):[],
+      stats:normStats(v.stats),
+      heights:normHeights(v.heights)
     };
   }
-  if (!Object.keys(cleanNaves).length) cleanNaves["Inv.-01"] = { loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:cnNormalizeStats_({}), heights:cnNormalizeHeights_([]) };
-  const caps = Array.isArray(raw.caps) && raw.caps.length ? raw.caps.map(x => Math.round(+x)).filter(x => x > 0) : [...DEFAULT_CAPS];
-  const customPots = (Array.isArray(raw.pots)?raw.pots:[]).map(normPot).filter(p => !DEFAULT_POTS.includes(p));
-  const customVars = (Array.isArray(raw.variedades)?raw.variedades:[]).map(normVar).filter(v => v && !DEFAULT_VARIEDADES.includes(v));
-  const active = cleanNaves[raw.active] ? raw.active : Object.keys(cleanNaves)[0];
-  return { active, keepBase:Boolean(raw.keepBase), baseEsReferencia:Boolean(raw.baseEsReferencia), caps:[...new Set(caps)], pots:[...DEFAULT_POTS,...new Set(customPots)], variedades:[...DEFAULT_VARIEDADES,...new Set(customVars)], naves:cleanNaves };
+  if (!Object.keys(cleanNaves).length) cleanNaves["Inv.-01"] = { loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:normStats({}), heights:normHeights([]) };
+  const caps = Array.isArray(raw.caps)&&raw.caps.length ? [...new Set(raw.caps.map(x=>Math.round(+x)).filter(x=>x>0))] : [...DEFAULT_CAPS];
+  const pots = [...DEFAULT_POTS, ...new Set((Array.isArray(raw.pots)?raw.pots:[]).map(normPot).filter(p=>!DEFAULT_POTS.includes(p)))];
+  const variedades = [...DEFAULT_VARIEDADES, ...new Set((Array.isArray(raw.variedades)?raw.variedades:[]).map(normVar).filter(v=>v&&!DEFAULT_VARIEDADES.includes(v)))];
+  return { active:cleanNaves[raw.active]?raw.active:Object.keys(cleanNaves)[0], keepBase:Boolean(raw.keepBase), baseEsReferencia:Boolean(raw.baseEsReferencia), caps, pots, variedades, naves:cleanNaves };
 }
 
-function load() {
-  try {
-    const clean = sanitizeDb(JSON.parse(localStorage.getItem(KEY)));
-    if (!clean) return;
-    db = clean; cap = db.caps.includes(cap) ? cap : db.caps[0];
-  } catch(_){}
-}
+function load() { try { const c = sanitizeDb(JSON.parse(localStorage.getItem(KEY))); if (c) { db = c; cap = db.caps.includes(cap) ? cap : db.caps[0]; } } catch(_){} }
+function toast(msg, prev) { snap = prev; $("toastMsg").textContent = msg; $("toast").classList.add("show"); clearTimeout(tmr); tmr = setTimeout(() => { $("toast").classList.remove("show"); snap = null; }, 4500); }
 
-function toast(msg, prev) {
-  snap = prev; $("toastMsg").textContent = msg; $("toast").classList.add("show");
-  clearTimeout(tmr); tmr = setTimeout(() => { $("toast").classList.remove("show"); snap = null; }, 4500);
-}
-
-function fillSelect(sel, items, { head=[], allowNew=false, newLabel="+ Nuevo...", current="" } = {}) {
+function fillSelect(sel, items, { head=[], allowNew=false, newLabel="", current="" } = {}) {
   const html = [...head.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`), ...items.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`), ...(allowNew?[`<option value="__NEW__">${esc(newLabel)}</option>`]:[])].join("");
   if (sel.dataset.optsHash !== html) { sel.innerHTML = html; sel.dataset.optsHash = html; }
   const valid = new Set([...head.map(h=>h[0]), ...items, ...(allowNew?["__NEW__"]:[])]);
@@ -640,209 +540,156 @@ function fillSelect(sel, items, { head=[], allowNew=false, newLabel="+ Nuevo..."
 }
 
 function syncSelects() {
-  const curPot = normPot($("pot").value || nave().pot || "Alber");
   fillSelect($("naveSel"), [...new Set([...DEFAULT_NAVES, ...Object.keys(db.naves)])], { current:db.active });
   fillSelect($("baseVarSel"), [...new Set([...DEFAULT_VARIEDADES, ...(db.variedades||[])])], { head:[["","Sin var."]], allowNew:true, newLabel:"+ Nueva variedad...", current:$("baseVarSel").value });
-  fillSelect($("potSel"), [...new Set([...DEFAULT_POTS, ...(db.pots||[])])], { allowNew:true, newLabel:"+ Nueva maceta...", current:curPot });
+  fillSelect($("potSel"), [...new Set([...DEFAULT_POTS, ...(db.pots||[])])], { allowNew:true, newLabel:"+ Nueva maceta...", current:normPot($("pot").value || nave().pot || "Alber") });
 }
 
-const calcCur = () => computeCanteroMath_({
-  w:+$("w").value||0, l:+$("l").value||0, m:+$("m").value||0, s:+$("s").value||0,
-  cap, ori:nave().ori, pot:normPot($("pot").value), varName:getVarSelectVal("baseVarSel"), tramos
-}, { baseEsReferencia: Boolean(db.baseEsReferencia) });
+const calcCur = () => computeCanteroMath({ w:+$("w").value||0, l:+$("l").value||0, m:+$("m").value||0, s:+$("s").value||0, cap, ori:nave().ori, pot:normPot($("pot").value), varName:getVarSel(), tramos }, { baseEsReferencia:Boolean(db.baseEsReferencia) });
+
+function discardDraft() { if (!draftId) return; const idx = nave().items.findIndex(x => x.id === draftId); if (idx > -1) nave().items.splice(idx, 1); draftId = null; }
 
 function syncDraftFromTramos() {
   if (editId) return;
-  const n = nave();
-  const idx = draftId ? n.items.findIndex(x => x.id === draftId) : -1;
+  const n = nave(), idx = draftId ? n.items.findIndex(x => x.id === draftId) : -1;
   if (!tramos.length) { if (idx > -1) { n.items.splice(idx, 1); draftId = null; save(); } return; }
   const c = calcCur();
-  const item = { id:draftId||makeId(), type:"cantero", loc:n.loc, ori:n.ori, cap, pot:normPot($("pot").value||tramos[0].potName||n.pot), w:c.w, l:c.l, m:c.m, s:c.s, tramos:clone(tramos), total:c.total, varName:getVarSelectVal("baseVarSel")||tramos[0]?.varName||"", _draft:true };
+  const item = { id:draftId||makeId(), type:"cantero", loc:n.loc, ori:n.ori, cap, pot:normPot($("pot").value||tramos[0].potName||n.pot), w:c.w, l:c.l, m:c.m, s:c.s, tramos:clone(tramos), total:c.total, varName:getVarSel()||tramos[0]?.varName||"", _draft:true };
   draftId = item.id;
   if (idx > -1) n.items[idx] = item; else n.items.push(item);
   save();
 }
 
-const discardDraft = () => { if (!draftId) return; const idx = nave().items.findIndex(x => x.id === draftId); if (idx > -1) nave().items.splice(idx, 1); draftId = null; };
-
 function collectBreakdown(items, includeNavePrefix = false) {
   const varMap = {}, detailMap = {};
   const add = (vName, loc, pot, qty, isAdj = false) => {
     if (!qty) return;
-    const v = isAdj ? "AJUSTE M-" : (normVar(vName) || "SIN VAR.");
-    const l = loc || "—", p = isAdj ? "Corrección" : normPot(pot);
-    if (!isAdj) varMap[v] = (varMap[v] || 0) + qty;
+    const v = isAdj ? "AJUSTE M-" : (normVar(vName)||"SIN VAR."), l = loc||"—", p = isAdj ? "Corrección" : normPot(pot);
+    if (!isAdj) varMap[v] = (varMap[v]||0) + qty;
     const row = (detailMap[`${isAdj?"ADJ":"CAN"}||${v}||${l}||${p}`] ||= { v, l, p, qty:0, isAdj });
     row.qty += qty;
   };
-  (items || []).forEach(i => {
+  (items||[]).forEach(i => {
     const locTxt = includeNavePrefix ? `${i._nave||""} · ${i.loc||"—"}` : (i.loc||"—");
     if (i.type !== "cantero") { add("AJUSTE M-", includeNavePrefix?(i._nave||"—"):"Nave", "Ajuste", +i.total||0, true); return; }
-    const pot = normPot(i.pot), trList = Array.isArray(i.tramos) ? i.tramos : [];
-    const trQty = trList.reduce((a, t) => a + (+t.qty||0), 0), baseQty = i.total - trQty;
+    const pot = normPot(i.pot), tr = Array.isArray(i.tramos)?i.tramos:[], baseQty = i.total - tr.reduce((a,t)=>a+(+t.qty||0),0);
     if (baseQty !== 0) add(i.varName||i.v1Name||"SIN VAR.", locTxt, pot, baseQty);
-    trList.forEach(t => add(t.varName||i.varName||"SIN VAR.", locTxt, t.potName||pot, +t.qty||0));
+    tr.forEach(t => add(t.varName||i.varName||"SIN VAR.", locTxt, t.potName||pot, +t.qty||0));
   });
   return { varMap, rows:Object.values(detailMap).sort((a,b)=>(a.isAdj-b.isAdj)||a.v.localeCompare(b.v)||a.l.localeCompare(b.l)) };
 }
 
 function renderSideBreakdown(target, rows) {
-  if (!rows.length) { target.innerHTML = `<div style="font-size:11px;color:var(--gray)">Sin registros cargados</div>`; return; }
-  target.innerHTML = rows.map(r => { const st = varStyle(r.v); const color = r.isAdj ? "var(--red)" : (st.bg==="#000000"?"#fff":st.bg); return `<div class="bd-row${r.isAdj?" adj":""}" style="border-left-color:${r.isAdj?"var(--red)":st.bg}"><div><strong style="color:${color}">${esc(r.v)}</strong><div class="bd-meta">${esc(r.l)} · ${esc(r.p)}</div></div><span class="bd-qty${r.qty<0?" neg":""}">${fmt(r.qty)}</span></div>`; }).join("");
+  target.innerHTML = rows.length ? rows.map(r => { const st = varStyle(r.v); const col = r.isAdj ? "var(--red)" : (st.bg==="#000000"?"#fff":st.bg); return `<div class="bd-row${r.isAdj?" adj":""}" style="border-left-color:${r.isAdj?"var(--red)":st.bg}"><div><strong style="color:${col}">${esc(r.v)}</strong><div class="bd-meta">${esc(r.l)} · ${esc(r.p)}</div></div><span class="bd-qty${r.qty<0?" neg":""}">${fmt(r.qty)}</span></div>`; }).join("") : `<div style="font-size:11px;color:var(--gray)">Sin registros cargados</div>`;
 }
 
 function renderVarBadges(target, varMap) {
-  const entries = Object.entries(varMap);
-  if (!entries.length) { target.textContent = "Variedades: —"; return; }
-  target.innerHTML = "<span>Variedades:</span>" + entries.map(([k,v]) => { const st = varStyle(k); return `<span class="var-badge" style="background:${st.bg};color:${st.fg}">${esc(k)} ${fmt(v)}</span>`; }).join("");
+  const e = Object.entries(varMap);
+  target.innerHTML = e.length ? "<span>Variedades:</span>" + e.map(([k,v]) => { const st = varStyle(k); return `<span class="var-badge" style="background:${st.bg};color:${st.fg}">${esc(k)} ${fmt(v)}</span>`; }).join("") : "Variedades: —";
 }
 
-const formatVars = varMap => { const e = Object.entries(varMap); return e.length ? "Variedades: " + e.map(([k,v])=>`${k} ${fmt(v)}`).join(" · ") : "Variedades: —"; };
-
 function buildSummaryText() {
-  const isAll = !$("panelAll").classList.contains("hidden");
-  const keys = isAll ? [...new Set([...DEFAULT_NAVES,...Object.keys(db.naves)])].filter(k => (db.naves[k]?.items?.length||0) > 0) : [db.active];
+  const isAll = activeView === "all";
+  const keys = isAll ? [...new Set([...DEFAULT_NAVES, ...Object.keys(db.naves)])].filter(k => (db.naves[k]?.items?.length||0) > 0) : [db.active];
   const lines = ["CONTROL NAVES - VIVERO LOS AROMOS", "\nRESUMEN EJECUTIVO:"];
   keys.forEach(k => {
-    const nObj = db.naves[k];
-    const items = nObj?.items||[];
-    const st = cnNormalizeStats_(nObj?.stats);
-    lines.push(`• ${k}: ${fmt(sumItems(items))} | ${formatVars(collectBreakdown(items).varMap)} | Bajas:${st.bajasAct} (${st.bajasEst}%) · Sin brotes:${st.sbCont} · Tutoradas:${st.tutCont}`);
+    const nObj = db.naves[k], items = nObj?.items||[], st = normStats(nObj?.stats);
+    const vars = Object.entries(collectBreakdown(items).varMap).map(([v,q])=>`${v} ${fmt(q)}`).join(" · ") || "—";
+    lines.push(`• ${k}: ${fmt(sumItems(items))} | Variedades: ${vars} | Bajas:${st.bajasAct} (${st.bajasEst}%) · Sin brotes:${st.sbCont} · Tutoradas:${st.tutCont}`);
   });
   lines.push("\nDETALLE:");
   keys.forEach(k => {
-    const nObj = db.naves[k];
-    const items = nObj?.items||[];
+    const nObj = db.naves[k], items = nObj?.items||[];
     lines.push(`\n[${k}]`);
     items.forEach(i => lines.push(i.type==="cantero" ? `- ${i.loc} ${i.num} [${itemVarLabel(i)}] (${i.ori}, ${normPot(i.pot)}): ${fmt(i.total)}${i._draft?" [BORRADOR]":""}${i.m?` | PM:${i.m>0?"+":""}${i.m}`:""}${i.tramos?.length?` | Tramos: ${i.tramos.map(t=>t.label).join(" + ")}`:""}` : `- ${i.label} [${itemVarLabel(i)}]: ${fmt(i.total)}`));
-    const hs = cnNormalizeHeights_(nObj?.heights).filter(h => h.count !== "" || h.pctEst !== "" || h.status !== "PENDIENTE");
+    const hs = normHeights(nObj?.heights).filter(h => h.count !== "" || h.pctEst !== "" || h.status !== "PENDIENTE");
     if (hs.length) lines.push("  Alturas: " + hs.map(h => `${h.cat} [${h.status}] cant:${h.count||0} %:${h.pctEst||0}`).join(" | "));
   });
   return lines.join("\n");
 }
 
-function renderCaps() {
-  const box = $("capChips"), caps = db.caps || DEFAULT_CAPS;
-  const html = caps.map(v => `<button type="button" class="chip${v===cap?" active":""}" data-cap="${v}">${v}</button>`).join("") + `<button type="button" class="chip edit" data-edit-cap="1">✎</button>`;
-  if (box.dataset.hash !== html) { box.innerHTML = html; box.dataset.hash = html; }
-}
-
-function renum() { const c = { Izq:0, Der:0, "Cant.":0 }; nave().items.forEach(i => { if (i.type==="cantero") { c[i.loc]=(c[i.loc]||0)+1; i.num=c[i.loc]; } }); }
-
 function renderAlturas() {
-  const n = nave();
-  const baseTotal = sumItems(n.items);
-  $("altNaveLabel").textContent = db.active;
-  $("altBaseTotal").textContent = fmt(baseTotal);
-
-  $("alturasBody").innerHTML = n.heights.map((h, idx) => `
-    <tr>
-      <td><strong>${esc(h.cat)}</strong></td>
-      <td>
-        <select data-hidx="${idx}" data-hf="status">
-          ${CN_HEIGHT_STATUSES.map(st => `<option value="${st}"${h.status===st?" selected":""}>${st}</option>`).join("")}
-        </select>
-      </td>
-      <td><input type="number" min="0" data-hidx="${idx}" data-hf="count" value="${esc(h.count)}" placeholder="0"></td>
-      <td><input type="number" min="0" max="100" step="0.1" data-hidx="${idx}" data-hf="pctEst" value="${esc(h.pctEst)}" placeholder="0"></td>
-    </tr>
-  `).join("");
-
+  const n = nave(), baseTotal = sumItems(n.items);
+  $("altNaveLabel").textContent = db.active; $("altBaseTotal").textContent = fmt(baseTotal);
+  $("alturasBody").innerHTML = n.heights.map((h, idx) => `<tr><td><strong>${esc(h.cat)}</strong></td><td><select data-hidx="${idx}" data-hf="status">${CN_HEIGHT_STATUSES.map(st=>`<option value="${st}"${h.status===st?" selected":""}>${st}</option>`).join("")}</select></td><td><input type="number" min="0" data-hidx="${idx}" data-hf="count" value="${esc(h.count)}" placeholder="0"></td><td><input type="number" min="0" max="100" step="0.1" data-hidx="${idx}" data-hf="pctEst" value="${esc(h.pctEst)}" placeholder="0"></td></tr>`).join("");
   let sumCnt = 0, sumPct = 0;
-  n.heights.forEach(h => {
-    if (h.status === "NO_APLICA") return;
-    if (h.count !== "") sumCnt += cnNum_(h.count, 0);
-    if (h.pctEst !== "") sumPct += cnNum_(h.pctEst, 0);
-  });
-  $("altSumCnt").textContent = fmt(sumCnt);
-  $("altSumPct").textContent = `${sumPct}%`;
-  const overPct = sumPct > 100, overCnt = sumCnt > baseTotal;
-  $("altCheckMsg").className = (overPct || overCnt) ? "warn-txt" : "ok-txt";
-  $("altCheckMsg").textContent = overPct ? "Aviso: % > 100" : (overCnt ? "Aviso: cant > base" : "OK");
+  n.heights.forEach(h => { if (h.status !== "NO_APLICA") { sumCnt += num(h.count, 0); sumPct += num(h.pctEst, 0); } });
+  $("altSumCnt").textContent = fmt(sumCnt); $("altSumPct").textContent = `${sumPct}%`;
+  const warn = sumPct > 100 || sumCnt > baseTotal;
+  $("altCheckMsg").className = warn ? "warn-txt" : "ok-txt";
+  $("altCheckMsg").textContent = sumPct > 100 ? "Aviso: % > 100" : (sumCnt > baseTotal ? "Aviso: cant > base" : "OK");
 }
 
 function renderStats() {
-  const n = nave();
-  const baseTotal = sumItems(n.items);
-  $("stNaveLabel").textContent = db.active;
-  $("stBaseTotal").textContent = fmt(baseTotal);
-  $("stBajasAct").value = n.stats.bajasAct;
-  $("stBajasEst").value = n.stats.bajasEst;
-  $("stSbCont").value = n.stats.sbCont;
-  $("stTutCont").value = n.stats.tutCont;
-  $("stScope").value = n.stats.scope;
-  const pctB = baseTotal > 0 ? ((n.stats.bajasAct / baseTotal) * 100).toFixed(1) : "0.0";
-  const pctS = baseTotal > 0 ? ((n.stats.sbCont / baseTotal) * 100).toFixed(1) : "0.0";
-  $("stPctBajas").textContent = `${pctB}%`;
-  $("stPctSb").textContent = `${pctS}%`;
-}
-
-function render() {
-  syncSelects();
-  const n = nave(); renum(); const c = calcCur(), sum = sumItems(n.items), { varMap, rows } = collectBreakdown(n.items);
-  $("btnKeepBase").textContent = db.keepBase ? "Mantener base" : "Base: 0";
-  $("btnKeepBase").classList.toggle("active", Boolean(db.keepBase));
-  $("chkBaseEsReferencia").checked = Boolean(db.baseEsReferencia);
-  $("naveTotal").textContent = fmt(sum); $("naveTotal").classList.toggle("neg", sum < 0);
-  $("effTrays").textContent = fmt(c.effTrays); $("baseVal").textContent = fmt(c.base);
-  const nextNum = n.items.filter(i => i.type==="cantero" && i.loc===n.loc).length + 1;
-  $("nextTag").textContent = `${editId?"Editando":(draftId?"Borrador":`${n.loc} ${nextNum}`)} · ${fmt(c.total)}`;
-  renderSideBreakdown($("naveBreakdownList"), rows); renderVarBadges($("naveVarLine"), varMap);
-  document.querySelectorAll("#locSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.loc===n.loc));
-  document.querySelectorAll("#oriSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.ori===n.ori));
-  renderCaps();
-  $("tramosList").innerHTML = tramos.map((t, idx) => `<div class="tramo-row" style="border-left-color:${varStyle(t.varName).bg}"><span>${esc(t.label)}</span><strong style="color:${t.qty<0?"var(--red)":"var(--orange)"}">${fmt(t.qty)}</strong><button type="button" data-rt="${idx}">✕</button></div>`).join("");
-
-  let sIzq = 0, sDer = 0; const izqHtml = [], derHtml = [], otrosHtml = [];
-  n.items.forEach(i => {
-    if (i.type==="cantero" && (i.loc==="Izq" || i.loc==="Der")) {
-      if (i.loc==="Izq") sIzq+=i.total; else sDer+=i.total;
-      const sc = buildCardScale(i);
-      const tramoBlocks = i.tramos?.length ? `<div class="tramo-blocks">` + i.tramos.map(t => `<div class="tramo-mini" style="border-left-color:${varStyle(t.varName).bg}">${esc(t.pos||"Tramo")} · ${esc((t.w&&t.l)?`${t.w}×${t.l}`:t.label)} · ${esc(normPot(t.potName))} ${t.varName?`[${esc(normVar(t.varName))}]`:""} (${fmt(t.qty)})</div>`).join("") + `</div>` : "";
-      const subLine = [hasMainCalcData(i)?`${i.w}×${i.l}·${i.cap}pm·${esc(normPot(i.pot))}`:"", i.m?(i.m>0?`+${i.m}pm`:`${i.m}pm`):""].filter(Boolean).join(" · ");
-      const card = `<div class="card${sc.isScaled?" is-scaled":""}${i._draft?" is-draft":""}" style="background:${sc.bg};color:${sc.fg};border-color:${sc.border}"><div class="card-inner"><div class="card-top"><span>${esc(i.loc)} ${i.num}</span><span>${esc(i.ori)}</span></div><div class="card-var">Var: ${esc(itemVarLabel(i))}</div>${sc.legend?`<div class="card-pct">${esc(sc.legend)}</div>`:""}<div class="card-total">${fmt(i.total)}</div>${subLine?`<div class="card-sub">${subLine}</div>`:""}${tramoBlocks}<div class="card-btns"><button type="button" data-e="${esc(i.id)}">Editar</button><button type="button" data-d="${esc(i.id)}" style="color:#ff8a80">✕</button></div></div></div>`;
-      (i.loc==="Izq"?izqHtml:derHtml).push(card);
-    } else {
-      otrosHtml.push(`<div style="display:flex;justify-content:space-between;align-items:center;background:#121214;padding:7px 9px;border-radius:8px;font-size:12px;"><span>${esc(i.label||"Ajuste M-")} <small style="color:var(--gray)">(${esc(itemVarLabel(i))})</small></span><strong style="color:${i.total<0?"var(--red)":"var(--orange)"}">${fmt(i.total)}</strong><button type="button" data-d="${esc(i.id)}" style="background:none;border:none;color:var(--red);font-weight:800">✕</button></div>`);
-    }
-  });
-  $("colIzq").innerHTML = izqHtml.join(""); $("colDer").innerHTML = derHtml.join(""); $("otrosList").innerHTML = otrosHtml.join("");
-  $("sumIzq").textContent = fmt(sIzq); $("sumDer").textContent = fmt(sDer);
-  if (!$("panelAlturas").classList.contains("hidden")) renderAlturas();
-  if (!$("panelStats").classList.contains("hidden")) renderStats();
-  if (!$("editorPanel").classList.contains("hidden")) $("resumenEditable").value = buildSummaryText();
+  const n = nave(), baseTotal = sumItems(n.items);
+  $("stNaveLabel").textContent = db.active; $("stBaseTotal").textContent = fmt(baseTotal);
+  $("stBajasAct").value = n.stats.bajasAct; $("stBajasEst").value = n.stats.bajasEst;
+  $("stSbCont").value = n.stats.sbCont; $("stTutCont").value = n.stats.tutCont; $("stScope").value = n.stats.scope;
+  $("stPctBajas").textContent = `${baseTotal > 0 ? ((n.stats.bajasAct/baseTotal)*100).toFixed(1) : "0.0"}%`;
+  $("stPctSb").textContent = `${baseTotal > 0 ? ((n.stats.sbCont/baseTotal)*100).toFixed(1) : "0.0"}%`;
 }
 
 function renderAll() {
-  let g = 0; const all = [], allNames = [...new Set([...DEFAULT_NAVES, ...Object.keys(db.naves)])];
-  $("allRows").innerHTML = allNames.map(k => {
+  let g = 0; const all = [], names = [...new Set([...DEFAULT_NAVES, ...Object.keys(db.naves)])];
+  $("allRows").innerHTML = names.map(k => {
     const nObj = db.naves[k], items = nObj?.items||[], sub = sumItems(items); g += sub;
     items.forEach(i => all.push({ ...i, _nave:k }));
-    const vars = Object.keys(collectBreakdown(items).varMap).join(", ");
-    const st = cnNormalizeStats_(nObj?.stats);
+    const vars = Object.keys(collectBreakdown(items).varMap).join(", "), st = normStats(nObj?.stats);
     return `<div style="display:flex;justify-content:space-between;align-items:center;background:#121214;padding:9px 10px;border-radius:10px;"><div><strong>${esc(k)}</strong><div style="font-size:11px;color:var(--gray)">${items.length} reg. · Bajas:${st.bajasAct} · SB:${st.sbCont}${vars?" · "+esc(vars):""}</div></div><div style="display:flex;gap:8px;align-items:center"><strong style="color:var(--orange)">${fmt(sub)}</strong><button type="button" class="pill-btn" style="height:32px" data-open="${esc(k)}">Abrir</button></div></div>`;
   }).join("");
   const { varMap, rows } = collectBreakdown(all, true);
   $("allTotal").textContent = fmt(g); renderSideBreakdown($("allBreakdownList"), rows); renderVarBadges($("allVarLine"), varMap);
 }
 
+function render() {
+  syncSelects();
+  const n = nave(), c = calcCur(), sum = sumItems(n.items), { varMap, rows } = collectBreakdown(n.items);
+  const cnt = { Izq:0, Der:0, "Cant.":0 };
+  n.items.forEach(i => { if (i.type==="cantero") { cnt[i.loc]=(cnt[i.loc]||0)+1; i.num=cnt[i.loc]; } });
+  $("btnKeepBase").textContent = db.keepBase ? "Mantener base" : "Base: 0";
+  $("btnKeepBase").classList.toggle("active", Boolean(db.keepBase));
+  $("chkBaseEsReferencia").checked = Boolean(db.baseEsReferencia);
+  $("naveTotal").textContent = fmt(sum); $("naveTotal").classList.toggle("neg", sum < 0);
+  $("effTrays").textContent = fmt(c.effTrays); $("baseVal").textContent = fmt(c.base);
+  $("nextTag").textContent = `${editId?"Editando":(draftId?"Borrador":`${n.loc} ${(cnt[n.loc]||0)+1}`)} · ${fmt(c.total)}`;
+  renderSideBreakdown($("naveBreakdownList"), rows); renderVarBadges($("naveVarLine"), varMap);
+  document.querySelectorAll("#locSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.loc===n.loc));
+  document.querySelectorAll("#oriSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.ori===n.ori));
+  $("capChips").innerHTML = db.caps.map(v => `<button type="button" class="chip${v===cap?" active":""}" data-cap="${v}">${v}</button>`).join("") + `<button type="button" class="chip edit" data-edit-cap="1">✎</button>`;
+  $("tramosList").innerHTML = tramos.map((t, idx) => `<div class="tramo-row" style="border-left-color:${varStyle(t.varName).bg}"><span>${esc(t.label)}</span><strong style="color:${t.qty<0?"var(--red)":"var(--orange)"}">${fmt(t.qty)}</strong><button type="button" data-rt="${idx}">✕</button></div>`).join("");
+
+  let sIzq = 0, sDer = 0; const izq = [], der = [], otros = [];
+  n.items.forEach(i => {
+    if (i.type==="cantero" && (i.loc==="Izq"||i.loc==="Der")) {
+      if (i.loc==="Izq") sIzq+=i.total; else sDer+=i.total;
+      const sc = buildCardScale(i);
+      const tBlocks = i.tramos?.length ? `<div class="tramo-blocks">${i.tramos.map(t=>`<div class="tramo-mini" style="border-left-color:${varStyle(t.varName).bg}">${esc(t.pos||"Tramo")} · ${esc((t.w&&t.l)?`${t.w}×${t.l}`:t.label)} · ${esc(normPot(t.potName))} ${t.varName?`[${esc(normVar(t.varName))}]`:""} (${fmt(t.qty)})</div>`).join("")}</div>` : "";
+      const sub = [hasMainCalc(i)?`${i.w}×${i.l}·${i.cap}pm·${esc(normPot(i.pot))}`:"", i.m?`${i.m>0?"+":""}${i.m}pm`:""].filter(Boolean).join(" · ");
+      const card = `<div class="card${sc.isScaled?" is-scaled":""}${i._draft?" is-draft":""}" style="background:${sc.bg};color:${sc.fg};border-color:${sc.border}"><div class="card-inner"><div class="card-top"><span>${esc(i.loc)} ${i.num}</span><span>${esc(i.ori)}</span></div><div class="card-var">Var: ${esc(itemVarLabel(i))}</div>${sc.legend?`<div class="card-pct">${esc(sc.legend)}</div>`:""}<div class="card-total">${fmt(i.total)}</div>${sub?`<div class="card-sub">${sub}</div>`:""}${tBlocks}<div class="card-btns"><button type="button" data-e="${esc(i.id)}">Editar</button><button type="button" data-d="${esc(i.id)}" style="color:#ff8a80">✕</button></div></div></div>`;
+      (i.loc==="Izq"?izq:der).push(card);
+    } else {
+      otros.push(`<div style="display:flex;justify-content:space-between;align-items:center;background:#121214;padding:7px 9px;border-radius:8px;font-size:12px;"><span>${esc(i.label||"Ajuste M-")} <small style="color:var(--gray)">(${esc(itemVarLabel(i))})</small></span><strong style="color:${i.total<0?"var(--red)":"var(--orange)"}">${fmt(i.total)}</strong><button type="button" data-d="${esc(i.id)}" style="background:none;border:none;color:var(--red);font-weight:800">✕</button></div>`);
+    }
+  });
+  $("colIzq").innerHTML = izq.join(""); $("colDer").innerHTML = der.join(""); $("otrosList").innerHTML = otros.join("");
+  $("sumIzq").textContent = fmt(sIzq); $("sumDer").textContent = fmt(sDer);
+  if (activeView === "alturas") renderAlturas();
+  if (activeView === "stats") renderStats();
+  if (activeView === "all") renderAll();
+  if (!$("editorPanel").classList.contains("hidden")) $("resumenEditable").value = buildSummaryText();
+}
+
 function buildPayloadV2(onlyActive) {
-  const keys = onlyActive ? [db.active] : Object.keys(db.naves);
-  const fecha = new Date().toISOString().slice(0, 10);
-  const records = [];
+  const keys = onlyActive ? [db.active] : Object.keys(db.naves), fecha = new Date().toISOString().slice(0, 10), records = [];
   keys.forEach(k => {
     const n = db.naves[k]; if (!n) return;
-    const stats = cnNormalizeStats_(n.stats);
-    const heights = cnNormalizeHeights_(n.heights);
-    n.items.forEach(i => {
-      if (i.type !== "cantero") return;
-      records.push({
-        id:i.id, fecha, nave:k, label:`${k} · ${i.loc} ${i.num||""}`.trim(), lado:i.loc,
-        draft:Boolean(i._draft), w:i.w, l:i.l, m:i.m, s:i.s, cap:i.cap, ori:i.ori,
-        pot:normPot(i.pot), varName:normVar(i.varName||i.v1Name), tramos:clone(i.tramos||[]),
-        stats, heights
-      });
-    });
+    const stats = normStats(n.stats), heights = normHeights(n.heights);
+    const canteros = n.items.filter(i => i.type === "cantero");
+    if (!canteros.length) {
+      records.push({ id:`summary_${k}`, fecha, nave:k, label:`${k} · Relevamiento`, lado:n.loc, summaryOnly:true, stats, heights });
+      return;
+    }
+    canteros.forEach(i => records.push({ id:i.id, fecha, nave:k, label:`${k} · ${i.loc} ${i.num||""}`.trim(), lado:i.loc, draft:Boolean(i._draft), w:i.w, l:i.l, m:i.m, s:i.s, cap:i.cap, ori:i.ori, pot:normPot(i.pot), varName:normVar(i.varName||i.v1Name), tramos:clone(i.tramos||[]), stats, heights }));
   });
   return { schemaVersion:CN_SCHEMA_VERSION, sourceSystem:"canteros_express_v1", exportedAt:new Date().toISOString(), config:{ baseEsReferencia:Boolean(db.baseEsReferencia) }, records };
 }
@@ -853,6 +700,15 @@ function runMotorV2(onlyActive) {
   $("motorOut").value = JSON.stringify(res, null, 2);
 }
 
+function switchView(view) {
+  activeView = view;
+  const map = { nave:"panelNave", alturas:"panelAlturas", stats:"panelStats", all:"panelAll", motor:"panelMotor" };
+  Object.entries(map).forEach(([k, id]) => $(id).classList.toggle("hidden", k !== view));
+  document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  if (view === "motor") runMotorV2(true);
+  render();
+}
+
 function resetForm(keepPot = true, keepDraft = false) {
   if (!keepDraft) discardDraft();
   editId = null; tramos = []; $("btnPlus").textContent = "M+ SUMAR";
@@ -861,140 +717,102 @@ function resetForm(keepPot = true, keepDraft = false) {
   if (!keepPot) $("pot").value = normPot(nave().pot);
 }
 
+function restoreDb(clean, msg) {
+  if (!clean) return;
+  const prev = JSON.stringify(db);
+  draftId = null; db = clean; cap = db.caps.includes(cap) ? cap : db.caps[0];
+  resetForm(false); save(); render();
+  if (msg) toast(msg, prev);
+}
+
+async function copyText(txt, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(txt); ok = true; }
+  catch(_) { const ta = Object.assign(document.createElement("textarea"),{value:txt,style:"position:fixed;opacity:0"}); document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); }
+  if (!ok) { alert(txt); return; }
+  const prev = btn.textContent; btn.textContent = "✓ COPIADO"; setTimeout(() => { btn.textContent = prev; }, 1400);
+}
+
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
 $("alturasBody").addEventListener("change", e => {
-  const idx = e.target.dataset.hidx, field = e.target.dataset.hf;
-  if (idx === undefined || !field) return;
-  const h = nave().heights[+idx]; if (!h) return;
-  if (field === "status") h.status = e.target.value;
-  else h[field] = e.target.value === "" ? "" : Math.max(0, cnNum_(e.target.value, 0));
+  const h = nave().heights[+e.target.dataset.hidx]; if (!h) return;
+  const f = e.target.dataset.hf;
+  h[f] = f === "status" ? e.target.value : (e.target.value === "" ? "" : Math.max(0, num(e.target.value, 0)));
   save(); renderAlturas();
 });
-
-["stBajasAct","stBajasEst","stSbCont","stTutCont","stScope"].forEach(id => {
-  $(id).addEventListener("change", () => {
-    const n = nave();
-    n.stats = cnNormalizeStats_({
-      bajasAct: $("stBajasAct").value,
-      bajasEst: $("stBajasEst").value,
-      sbCont: $("stSbCont").value,
-      tutCont: $("stTutCont").value,
-      scope: $("stScope").value
-    });
-    save(); renderStats();
-  });
-});
-
+["stBajasAct","stBajasEst","stSbCont","stTutCont","stScope"].forEach(id => $(id).addEventListener("change", () => {
+  nave().stats = normStats({ bajasAct:$("stBajasAct").value, bajasEst:$("stBajasEst").value, sbCont:$("stSbCont").value, tutCont:$("stTutCont").value, scope:$("stScope").value });
+  save(); renderStats();
+}));
 $("chkBaseEsReferencia").addEventListener("change", e => { db.baseEsReferencia = e.target.checked; save(); syncDraftFromTramos(); render(); });
 $("btnMapNaveV2").addEventListener("click", () => runMotorV2(true));
 $("btnMapAllV2").addEventListener("click", () => runMotorV2(false));
 $("btnCopyJsonV2").addEventListener("click", () => copyText(JSON.stringify(buildPayloadV2(false), null, 2), $("btnCopyJsonV2")));
-
-$("btnKeepBase").addEventListener("click", () => {
-  db.keepBase = !db.keepBase;
-  if (db.keepBase) { const cw = +$("w").value||0, cl = +$("l").value||0; savedBase = { w:cw||13, l:cl||6 }; if (!cw&&!cl){ $("w").value=savedBase.w; $("l").value=savedBase.l; } }
-  save(); render();
-});
+$("btnKeepBase").addEventListener("click", () => { db.keepBase = !db.keepBase; if (db.keepBase) { const cw=+$("w").value||0, cl=+$("l").value||0; savedBase={w:cw||13,l:cl||6}; if(!cw&&!cl){$("w").value=savedBase.w;$("l").value=savedBase.l;} } save(); render(); });
 $("capChips").addEventListener("click", e => {
-  if (e.target.dataset.cap !== undefined) { cap = +e.target.dataset.cap; syncSelects(); syncDraftFromTramos(); render(); return; }
-  if (e.target.dataset.editCap) {
-    const val = Math.round(Number(String(prompt("Valor de portamaceta:", String(cap)) ?? "").replace(",",".")));
-    if (!Number.isFinite(val) || val <= 0) return;
-    const idx = db.caps.indexOf(cap); if (idx>-1) db.caps[idx]=val; else db.caps[0]=val;
-    cap = val; save(); syncSelects(); syncDraftFromTramos(); render();
-  }
+  if (e.target.dataset.cap !== undefined) { cap = +e.target.dataset.cap; syncSelects(); syncDraftFromTramos(); render(); }
+  else if (e.target.dataset.editCap) { const v = Math.round(Number(String(prompt("Valor de portamaceta:", String(cap))??"").replace(",","."))); if (!Number.isFinite(v)||v<=0) return; const i = db.caps.indexOf(cap); if(i>-1)db.caps[i]=v;else db.caps[0]=v; cap=v; save(); syncSelects(); syncDraftFromTramos(); render(); }
 });
-document.querySelectorAll(".step button").forEach(b => b.addEventListener("click", () => {
-  const [id, d] = b.dataset.k.split(":");
-  $(id).value = Math.max((id==="s"||id==="m")?-99999:0, (+$(id).value||0)+(+d));
-  if (id==="w"||id==="l") savedBase = { w:+$("w").value||0, l:+$("l").value||0 };
-  syncDraftFromTramos(); render();
-}));
-document.querySelectorAll("[data-qpm]").forEach(b => b.addEventListener("click", () => { $("m").value = +b.dataset.qpm; syncDraftFromTramos(); render(); }));
-["w","l","m","s"].forEach(id => $(id).addEventListener("input", () => { if (id==="w"||id==="l") savedBase={w:+$("w").value||0,l:+$("l").value||0}; syncDraftFromTramos(); render(); }));
+document.querySelectorAll(".step button").forEach(b => b.addEventListener("click", () => { const [id,d]=b.dataset.k.split(":"); $(id).value=Math.max((id==="s"||id==="m")?-99999:0,(+$(id).value||0)+(+d)); if(id==="w"||id==="l")savedBase={w:+$("w").value||0,l:+$("l").value||0}; syncDraftFromTramos(); render(); }));
+document.querySelectorAll("[data-qpm]").forEach(b => b.addEventListener("click", () => { $("m").value=+b.dataset.qpm; syncDraftFromTramos(); render(); }));
+["w","l","m","s"].forEach(id => $(id).addEventListener("input", () => { if(id==="w"||id==="l")savedBase={w:+$("w").value||0,l:+$("l").value||0}; syncDraftFromTramos(); render(); }));
 $("potSel").addEventListener("change", () => {
-  if ($("potSel").value==="__NEW__") { const name=prompt("Nombre de la nueva maceta:"); if (!name?.trim()){syncSelects();return;} const clean=normPot(name); if(!DEFAULT_POTS.includes(clean)) db.pots=[...new Set([...db.pots,clean])]; $("pot").value=clean; nave().pot=clean; save(); syncDraftFromTramos(); render(); return; }
-  $("pot").value=$("potSel").value; nave().pot=$("potSel").value; save(); syncDraftFromTramos(); render();
+  if ($("potSel").value==="__NEW__") { const name=prompt("Nombre de la nueva maceta:"); if(!name?.trim()){syncSelects();return;} const clean=normPot(name); if(!DEFAULT_POTS.includes(clean))db.pots=[...new Set([...db.pots,clean])]; $("pot").value=clean; nave().pot=clean; }
+  else { $("pot").value=$("potSel").value; nave().pot=$("potSel").value; }
+  save(); syncDraftFromTramos(); render();
 });
 $("pot").addEventListener("input", () => { nave().pot = normPot($("pot").value); });
 $("baseVarSel").addEventListener("change", () => {
   const val = $("baseVarSel").value;
-  if (val==="__NEW__") { const name=prompt("Nombre de la nueva variedad:"); if(!name?.trim()){$("baseVarSel").value="";return;} const clean=normVar(name); if(!DEFAULT_VARIEDADES.includes(clean)) db.variedades=[...new Set([...db.variedades,clean])]; save(); syncSelects(); $("baseVarSel").value=clean; }
+  if (val==="__NEW__") { const name=prompt("Nombre de la nueva variedad:"); if(!name?.trim()){$("baseVarSel").value="";return;} const clean=normVar(name); if(!DEFAULT_VARIEDADES.includes(clean))db.variedades=[...new Set([...db.variedades,clean])]; save(); syncSelects(); $("baseVarSel").value=clean; }
   else if (val && VAR_DEFAULT_POT[val]) { $("pot").value=VAR_DEFAULT_POT[val]; nave().pot=VAR_DEFAULT_POT[val]; save(); }
   syncDraftFromTramos(); render();
 });
 document.querySelectorAll("#locSeg .seg-btn").forEach(b => b.addEventListener("click", () => { nave().loc=b.dataset.loc; save(); syncDraftFromTramos(); render(); }));
 document.querySelectorAll("#oriSeg .seg-btn").forEach(b => b.addEventListener("click", () => { nave().ori=b.dataset.ori; save(); syncDraftFromTramos(); render(); }));
 $("naveSel").addEventListener("change", () => { discardDraft(); db.active=$("naveSel").value; resetForm(false); save(); render(); });
-$("btnAddNave").addEventListener("click", () => { const clean=prompt("Nombre de nave o sección:")?.trim(); if(!clean)return; discardDraft(); db.naves[clean]||={loc:"Izq",ori:"Hor.",pot:normPot(nave().pot),items:[],stats:cnNormalizeStats_({}),heights:cnNormalizeHeights_([])}; db.active=clean; resetForm(false); save(); render(); toast(`Nave ${clean} lista`,null); });
+$("btnAddNave").addEventListener("click", () => { const clean=prompt("Nombre de nave o sección:")?.trim(); if(!clean)return; discardDraft(); db.naves[clean]||={loc:"Izq",ori:"Hor.",pot:normPot(nave().pot),items:[],stats:normStats({}),heights:normHeights([])}; db.active=clean; resetForm(false); save(); render(); toast(`Nave ${clean} lista`,null); });
 $("btnAddTramo").addEventListener("click", () => {
   const tw=+$("trW").value||0, tl=+$("trL").value||0, pmDelta=+$("trPmDelta").value||0, loose=+$("trLoose").value||0;
   if (!tw&&!tl&&!pmDelta&&!loose) return;
-  const t = computeCanteroMath_({ w:0, l:0, m:0, s:0, cap, ori:nave().ori, pot:normPot($("pot").value), varName:normVar(getVarSelectVal("baseVarSel")), tramos:[{ pos:$("trPos").value||"Tramo", w:tw, l:tl, pmDelta, loose, cap, ori:nave().ori, potName:normPot($("pot").value), varName:normVar(getVarSelectVal("baseVarSel")) }] }).tramos[0];
-  tramos.push(t); $("trW").value=$("trL").value=$("trPmDelta").value=$("trLoose").value=""; syncDraftFromTramos(); render();
+  const varName=normVar(getVarSel()), potName=normPot($("pot").value), pos=$("trPos").value||"Tramo", ori=nave().ori||"Hor.";
+  const qty=((tw&&tl?tw*tl:0)+pmDelta)*cap+loose;
+  const parts=[pos,...(tw||tl?[`${tw}×${tl}`]:[]),...(pmDelta?[`${pmDelta>0?"+":""}${pmDelta}pm`]:[]),...(loose?[`${loose>0?"+":""}${loose}s`]:[]),`${cap}pm (${ori})`,potName,...(varName?[`[${varName}]`]:[])];
+  tramos.push({pos,w:tw,l:tl,pmDelta,loose,varName,potName,cap,ori,label:parts.join(" "),qty});
+  $("trW").value=$("trL").value=$("trPmDelta").value=$("trLoose").value=""; syncDraftFromTramos(); render();
 });
 $("btnClearTramos").addEventListener("click", () => { tramos=[]; syncDraftFromTramos(); render(); });
-$("tramosList").addEventListener("click", e => { if (e.target.dataset.rt!==undefined){ tramos.splice(+e.target.dataset.rt,1); syncDraftFromTramos(); render(); } });
+$("tramosList").addEventListener("click", e => { if(e.target.dataset.rt!==undefined){tramos.splice(+e.target.dataset.rt,1);syncDraftFromTramos();render();} });
 $("btnPlus").addEventListener("click", () => {
   const c=calcCur(), n=nave(), prev=JSON.stringify(db), potVal=normPot($("pot").value);
   if (!DEFAULT_POTS.includes(potVal)) db.pots=[...new Set([...db.pots,potVal])];
-  const baseVar = normVar(getVarSelectVal("baseVarSel")) || (tramos.length===1?normVar(tramos[0].varName):"");
+  const baseVar=normVar(getVarSel())||(tramos.length===1?normVar(tramos[0].varName):"");
   if (c.w||c.l) savedBase={w:c.w,l:c.l};
-  const item = { id:editId||draftId||makeId(), type:"cantero", loc:n.loc, ori:n.ori, cap, pot:potVal, w:c.w, l:c.l, m:c.m, s:c.s, tramos:clone(tramos), total:c.total, varName:baseVar };
-  if (editId){const idx=n.items.findIndex(x=>x.id===editId); if(idx>-1)n.items[idx]=item;}
-  else if (draftId){const idx=n.items.findIndex(x=>x.id===draftId); if(idx>-1)n.items[idx]=item; else n.items.push(item);}
+  const item={id:editId||draftId||makeId(),type:"cantero",loc:n.loc,ori:n.ori,cap,pot:potVal,w:c.w,l:c.l,m:c.m,s:c.s,tramos:clone(tramos),total:c.total,varName:baseVar};
+  if(editId){const idx=n.items.findIndex(x=>x.id===editId);if(idx>-1)n.items[idx]=item;}
+  else if(draftId){const idx=n.items.findIndex(x=>x.id===draftId);if(idx>-1)n.items[idx]=item;else n.items.push(item);}
   else n.items.push(item);
   draftId=null; n.pot=potVal; resetForm(true,true); save(); render(); toast(`Sumado ${fmt(c.total)}`,prev);
 });
-$("btnMinus").addEventListener("click", () => { const val=-Math.abs(calcCur().total); if(!val)return; const prev=JSON.stringify(db); nave().items.push({id:makeId(),type:"ajuste",loc:nave().loc,label:"Ajuste M-",varName:normVar(getVarSelectVal("baseVarSel")),total:val}); resetForm(true); save(); render(); toast(`Restado ${fmt(val)}`,prev); });
+$("btnMinus").addEventListener("click", () => { const val=-Math.abs(calcCur().total); if(!val)return; const prev=JSON.stringify(db); nave().items.push({id:makeId(),type:"ajuste",loc:nave().loc,label:"Ajuste M-",varName:normVar(getVarSel()),total:val}); resetForm(true); save(); render(); toast(`Restado ${fmt(val)}`,prev); });
 $("btnDup").addEventListener("click", () => { const items=nave().items.filter(x=>x.type==="cantero"&&!x._draft); if(!items.length)return; const prev=JSON.stringify(db); const copy=clone(items[items.length-1]); copy.id=makeId(); delete copy._draft; nave().items.push(copy); save(); render(); toast("Último cantero duplicado",prev); });
 $("panelNave").addEventListener("click", e => {
   const eid=e.target.dataset.e, did=e.target.dataset.d, n=nave();
-  if (eid){ const it=n.items.find(x=>x.id===eid); if(!it)return; if(!it._draft)discardDraft(); editId=it.id; n.loc=it.loc; n.ori=it.ori; cap=it.cap; if(!db.caps.includes(cap))db.caps.push(cap); tramos=clone(it.tramos||[]); $("w").value=it.w; $("l").value=it.l; $("m").value=it.m; $("s").value=it.s; $("pot").value=normPot(it.pot); syncSelects(); $("baseVarSel").value=normVar(it.varName||it.v1Name||""); $("btnPlus").textContent="GUARDAR"; render(); window.scrollTo({top:0,behavior:"smooth"}); }
-  if (did){ const prev=JSON.stringify(db); if(did===draftId){draftId=null;tramos=[];} if(did===editId){editId=null;tramos=[];$("btnPlus").textContent="M+ SUMAR";} n.items=n.items.filter(x=>x.id!==did); save(); render(); toast("Eliminado",prev); }
+  if(eid){const it=n.items.find(x=>x.id===eid);if(!it)return;if(!it._draft)discardDraft();editId=it.id;n.loc=it.loc;n.ori=it.ori;cap=it.cap;if(!db.caps.includes(cap))db.caps.push(cap);tramos=clone(it.tramos||[]);$("w").value=it.w;$("l").value=it.l;$("m").value=it.m;$("s").value=it.s;$("pot").value=normPot(it.pot);syncSelects();$("baseVarSel").value=normVar(it.varName||it.v1Name||"");$("btnPlus").textContent="GUARDAR";render();window.scrollTo({top:0,behavior:"smooth"});}
+  if(did){const prev=JSON.stringify(db);if(did===draftId){draftId=null;tramos=[];}if(did===editId){editId=null;tramos=[];$("btnPlus").textContent="M+ SUMAR";}n.items=n.items.filter(x=>x.id!==did);save();render();toast("Eliminado",prev);}
 });
 $("btnMR").addEventListener("click", () => window.scrollTo({top:0,behavior:"smooth"}));
 $("btnAC").addEventListener("click", () => { resetForm(true,false); save(); render(); });
 $("btnMC").addEventListener("click", () => { if(!confirm(`¿Borrar ${db.active}?`))return; const prev=JSON.stringify(db); draftId=null;editId=null;tramos=[];nave().items=[]; save(); render(); toast("Nave limpia",prev); });
-$("btnClearAll").addEventListener("click", () => { if(!confirm("¿Vaciar todas las naves?"))return; const prev=JSON.stringify(db); draftId=null;editId=null;tramos=[];db.naves={[db.active]:{loc:"Izq",ori:"Hor.",pot:"Alber",items:[],stats:cnNormalizeStats_({}),heights:cnNormalizeHeights_([])}}; save(); render(); renderAll(); toast("Todo vaciado",prev); });
+$("btnClearAll").addEventListener("click", () => { if(!confirm("¿Vaciar todas las naves?"))return; const prev=JSON.stringify(db); draftId=null;editId=null;tramos=[];db.naves={[db.active]:{loc:"Izq",ori:"Hor.",pot:"Alber",items:[],stats:normStats({}),heights:normHeights([])}}; save(); render(); toast("Todo vaciado",prev); });
 $("btnExportJson").addEventListener("click", () => { const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:"application/json"})); const a=Object.assign(document.createElement("a"),{href:url,download:`canteros_express_${new Date().toISOString().slice(0,10)}.json`}); a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); });
 $("btnImportJson").addEventListener("click", () => $("importFile").click());
-$("importFile").addEventListener("change", e => { const file=e.target.files[0]; if(!file)return; const r=new FileReader(); r.onload=()=>{ try{ const prev=JSON.stringify(db); const clean=sanitizeDb(JSON.parse(r.result)); if(!clean)throw new Error(); draftId=null; db=clean; cap=db.caps.includes(cap)?cap:db.caps[0]; resetForm(false); save(); render(); if(!$("panelAll").classList.contains("hidden"))renderAll(); toast("Respaldo importado",prev); }catch(_){alert("Archivo JSON inválido.");} }; r.readAsText(file); e.target.value=""; });
+$("importFile").addEventListener("change", e => { const file=e.target.files[0]; if(!file)return; const r=new FileReader(); r.onload=()=>{ try{ restoreDb(sanitizeDb(JSON.parse(r.result)), "Respaldo importado"); }catch(_){alert("Archivo JSON inválido.");} }; r.readAsText(file); e.target.value=""; });
 $("btnResetCatalog").addEventListener("click", () => { if(!confirm("¿Restaurar variedades, macetas y portamacetas base sin borrar las naves?"))return; const prev=JSON.stringify(db); db.caps=[...DEFAULT_CAPS]; db.pots=[...DEFAULT_POTS]; db.variedades=[...DEFAULT_VARIEDADES]; cap=18; save(); render(); toast("Catálogo restaurado",prev); });
-
-function switchPanel(mode) {
-  $("panelNave").classList.toggle("hidden", mode !== "nave");
-  $("panelAlturas").classList.toggle("hidden", mode !== "alturas");
-  $("panelStats").classList.toggle("hidden", mode !== "stats");
-  $("panelAll").classList.toggle("hidden", mode !== "all");
-  $("panelMotor").classList.toggle("hidden", mode !== "motor");
-  $("btnViewNave").classList.toggle("active", mode === "nave");
-  $("btnViewAlturas").classList.toggle("active", mode === "alturas");
-  $("btnViewStats").classList.toggle("active", mode === "stats");
-  $("btnViewAll").classList.toggle("active", mode === "all");
-  $("btnViewMotor").classList.toggle("active", mode === "motor");
-  if (mode === "alturas") renderAlturas();
-  if (mode === "stats") renderStats();
-  if (mode === "all") renderAll();
-  if (mode === "motor") runMotorV2(true);
-  if (mode === "nave") render();
-}
-$("btnViewNave").addEventListener("click", () => switchPanel("nave"));
-$("btnViewAlturas").addEventListener("click", () => switchPanel("alturas"));
-$("btnViewStats").addEventListener("click", () => switchPanel("stats"));
-$("btnViewAll").addEventListener("click", () => switchPanel("all"));
-$("btnViewMotor").addEventListener("click", () => switchPanel("motor"));
-$("allRows").addEventListener("click", e => { const k=e.target.dataset.open; if(!k)return; discardDraft(); db.active=k; switchPanel("nave"); });
-$("btnUndo").addEventListener("click", () => { if(!snap)return; const clean=sanitizeDb(JSON.parse(snap)); snap=null; $("toast").classList.remove("show"); if(!clean)return; draftId=null; db=clean; cap=db.caps.includes(cap)?cap:db.caps[0]; resetForm(false); save(); render(); if(!$("panelAll").classList.contains("hidden"))renderAll(); });
+$("allRows").addEventListener("click", e => { const k=e.target.dataset.open; if(!k)return; discardDraft(); db.active=k; switchView("nave"); });
+$("btnUndo").addEventListener("click", () => { if(!snap)return; const clean=sanitizeDb(JSON.parse(snap)); snap=null; $("toast").classList.remove("show"); restoreDb(clean, null); });
 $("btnToggleEditor").addEventListener("click", () => { if(!$("editorPanel").classList.toggle("hidden"))$("resumenEditable").value=buildSummaryText(); });
 $("btnRefrescarResumen").addEventListener("click", () => { $("resumenEditable").value=buildSummaryText(); });
-
-async function copyText(txt, btn) {
-  let ok = false;
-  try { await navigator.clipboard.writeText(txt); ok = true; }
-  catch(_) { const ta=Object.assign(document.createElement("textarea"),{value:txt,style:"position:fixed;opacity:0"}); document.body.appendChild(ta); ta.select(); ok=document.execCommand("copy"); ta.remove(); }
-  if (!ok) { alert(txt); return; }
-  const prev = btn.textContent; btn.textContent = "✓ COPIADO"; setTimeout(() => { btn.textContent = prev; }, 1400);
-}
 $("btnCopy").addEventListener("click", () => copyText(buildSummaryText(), $("btnCopy")));
 $("btnCopiarEditado").addEventListener("click", () => copyText($("resumenEditable").value, $("btnCopiarEditado")));
 
