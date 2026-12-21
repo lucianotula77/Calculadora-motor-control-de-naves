@@ -1,60 +1,40 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Calculadora / Motor Control de Naves — JSON v2</title>
-  <style>
-    :root { --bg:#000; --surface:#141416; --surface2:#1f1f23; --orange:#ff9f0a; --green:#30d158; --red:#ff453a; --border:#3a3a3c; --gray:#a1a1a6; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--bg); color:#fff; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif; padding:16px; }
-    .wrap { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
-    .bar { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 14px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
-    .title { color:var(--orange); font-weight:800; font-size:14px; letter-spacing:.4px; }
-    .sub { color:var(--gray); font-size:12px; }
-    .btns { display:flex; gap:8px; flex-wrap:wrap; }
-    button { height:36px; padding:0 14px; border-radius:9px; border:1px solid var(--border); background:var(--surface2); color:#fff; font-weight:700; font-size:12px; cursor:pointer; }
-    button.primary { background:var(--orange); color:#000; border-color:var(--orange); }
-    button.ok { color:var(--green); border-color:var(--green); }
-    .status { font-size:12px; font-weight:700; }
-    .ok-txt { color:var(--green); }
-    .err-txt { color:var(--red); }
-    pre { margin:0; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; overflow:auto; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; color:#e5e5ea; max-height:420px; }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="bar">
-      <div>
-        <div class="title">MOTOR JSON v2 — VIVERO LOS AROMOS S.A.</div>
-        <div class="sub">Expuesto en <code>window.ControlNavesV2</code> · Listo para copiar a <code>Codigo_dev.gs</code></div>
-      </div>
-      <div class="btns">
-        <button type="button" class="primary" id="btnRunDemo">Probar demo JSON v2</button>
-        <button type="button" id="btnCopy">Copiar .js</button>
-        <button type="button" class="ok" id="btnDownload">Descargar .js</button>
-      </div>
-    </div>
-    <div id="statusBar" class="status">Esperando prueba...</div>
-    <pre id="outBox"></pre>
-    <pre id="codeBox"></pre>
-  </div>
+/**
+ * Validador y mapeador del contrato JSON v2 para Vivero Los Aromos S.A.
+ * Compatible con JavaScript (navegador/Node) y Google Apps Script (V8).
+ * No modifica ni escribe directamente en las hojas: devuelve payloads listos y auditoría.
+ */
 
-  <script id="v2-source" type="text/plain">
 const V2_SCHEMA_VERSION = 2;
-const V2_HEIGHT_CATS = ["≥60 cm","≥50 y <60 cm","≥40 y <50 cm","≥30 y <40 cm","≥20 y <30 cm","<20 cm"];
-const V2_HEIGHT_STATUSES = ["PENDIENTE","CONFIRMADO_0","NO_APLICA","VACIO"];
-const V2_POS_ORDER = { Fondo:0, Centro:1, Medio:1, Frente:2, Suelto:3 };
+const V2_HEIGHT_CATS = [
+  "≥60 cm",
+  "≥50 y <60 cm",
+  "≥40 y <50 cm",
+  "≥30 y <40 cm",
+  "≥20 y <30 cm",
+  "<20 cm"
+];
+const V2_HEIGHT_STATUSES = ["PENDIENTE", "CONFIRMADO_0", "NO_APLICA", "VACIO"];
+const V2_POS_ORDER = { Fondo: 0, Centro: 1, Medio: 1, Frente: 2, Suelto: 3 };
 
-function normVarName_(v) { return String(v || "").trim().toUpperCase(); }
-function toSafeNum_(v, fallback) { const n = Number(v); return Number.isFinite(n) ? n : (fallback || 0); }
+function normVarName_(v) {
+  return String(v || "").trim().toUpperCase();
+}
+
+function toSafeNum_(v, fallback) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : (fallback || 0);
+}
 
 function normalizeHeightsV2_(rawHeights) {
   return V2_HEIGHT_CATS.map((cat, idx) => {
     const it = Array.isArray(rawHeights) && rawHeights[idx] ? rawHeights[idx] : {};
     const status = V2_HEIGHT_STATUSES.includes(it.status) ? it.status : "PENDIENTE";
-    const count = it.count === "" || it.count === null || it.count === undefined ? "" : Math.max(0, toSafeNum_(it.count, 0));
-    const pctEst = it.pctEst === "" || it.pctEst === null || it.pctEst === undefined ? "" : Math.max(0, toSafeNum_(it.pctEst, 0));
+    const count = it.count === "" || it.count === null || it.count === undefined
+      ? ""
+      : Math.max(0, toSafeNum_(it.count, 0));
+    const pctEst = it.pctEst === "" || it.pctEst === null || it.pctEst === undefined
+      ? ""
+      : Math.max(0, toSafeNum_(it.pctEst, 0));
     return { cat, status, count, pctEst };
   });
 }
@@ -67,132 +47,265 @@ function calcCapacityV2_(fisico, tramos) {
   const m = toSafeNum_(f.m, 0);
   const s = toSafeNum_(f.s, 0);
   const cap = Math.max(0, toSafeNum_(f.cap, 18));
+
   const capPhys = Math.max(0, (w * l + m) * cap + s);
-  const trSum = list.reduce((a, t) => a + Math.max(0, toSafeNum_(t.qty, 0)), 0);
-  const stockDefSum = list.reduce((a, t) => a + (t.definitivo !== false ? Math.max(0, toSafeNum_(t.qty, 0)) : 0), 0);
-  return { w, l, m, s, cap, capPhys, trSum, stockDefSum, totalPlants: list.length ? trSum : capPhys };
+  const trSum = list.reduce((acc, t) => acc + Math.max(0, toSafeNum_(t.qty, 0)), 0);
+  const stockDefSum = list.reduce(
+    (acc, t) => acc + (t.definitivo !== false ? Math.max(0, toSafeNum_(t.qty, 0)) : 0),
+    0
+  );
+
+  return {
+    w,
+    l,
+    m,
+    s,
+    cap,
+    capPhys,
+    trSum,
+    stockDefSum,
+    totalPlants: list.length ? trSum : capPhys
+  };
 }
 
+/**
+ * Valida y transforma un JSON v2 (string u objeto) en filas listas para tus hojas.
+ * @param {string|Object} input Payload JSON v2 exportado desde el módulo de prueba/croquis.
+ * @returns {Object} { ok, errors, warnings, meta, sheets }
+ */
 function validateAndMapV2(input) {
-  const errors = [], warnings = [];
+  const errors = [];
+  const warnings = [];
+
   let payload = input;
   if (typeof input === "string") {
-    try { payload = JSON.parse(input); }
-    catch (_) { return { ok:false, errors:["JSON inválido"], warnings:[], meta:null, sheets:null }; }
+    try {
+      payload = JSON.parse(input);
+    } catch (err) {
+      return {
+        ok: false,
+        errors: ["JSON inválido: no se pudo parsear el texto."],
+        warnings: [],
+        meta: null,
+        sheets: null
+      };
+    }
   }
-  if (!payload || typeof payload !== "object") return { ok:false, errors:["Payload inválido"], warnings:[], meta:null, sheets:null };
-  if (payload.schemaVersion !== V2_SCHEMA_VERSION) errors.push(`schemaVersion esperado ${V2_SCHEMA_VERSION}`);
-  if (!Array.isArray(payload.records)) errors.push("records debe ser arreglo");
-  if (errors.length) return { ok:false, errors, warnings, meta:null, sheets:null };
+
+  if (!payload || typeof payload !== "object") {
+    return {
+      ok: false,
+      errors: ["El payload debe ser un objeto JSON."],
+      warnings: [],
+      meta: null,
+      sheets: null
+    };
+  }
+  if (payload.schemaVersion !== V2_SCHEMA_VERSION) {
+    errors.push(
+      `Versión incompatible: se esperaba schemaVersion ${V2_SCHEMA_VERSION} y llegó ${payload.schemaVersion}.`
+    );
+  }
+  if (!Array.isArray(payload.records)) {
+    errors.push("El campo 'records' debe ser un arreglo.");
+  }
+  if (errors.length) {
+    return { ok: false, errors, warnings, meta: null, sheets: null };
+  }
 
   const target = payload.targetSheetSchema || {};
-  const cargaSheet = target.cargaNavesSheet || "CARGA_NAVES";
-  const centralSheet = target.centralSheet || "CENTRAL";
-  const tableroSheet = target.tableroSheet || "TABLERO";
-  const historialSheet = target.historialSheet || "HISTORIAL_RELEVAMIENTOS";
+  const cargaSheetName = target.cargaNavesSheet || "CARGA_NAVES";
+  const centralSheetName = target.centralSheet || "CENTRAL";
+  const tableroSheetName = target.tableroSheet || "TABLERO";
+  const historialSheetName = target.historialSheet || "HISTORIAL_RELEVAMIENTOS";
 
-  const cargaNavesRows = [], centralRows = [], historialRows = [], tableroByVar = {};
-  const seen = new Set();
+  const cargaNavesRows = [];
+  const centralRows = [];
+  const historialRows = [];
+  const tableroByVar = {};
+  const seenIds = new Set();
 
-  payload.records.forEach((rec, i) => {
-    if (!rec || typeof rec !== "object") { errors.push(`registro[${i}] inválido`); return; }
+  payload.records.forEach((rec, idx) => {
+    const recLabel = rec && rec.label ? rec.label : `registro[${idx}]`;
+    if (!rec || typeof rec !== "object") {
+      errors.push(`${recLabel}: registro nulo o inválido.`);
+      return;
+    }
+
     const id = String(rec.id || "").trim();
-    const label = rec.label || `registro[${i}]`;
-    if (!id) { errors.push(`${label}: falta id`); return; }
-    if (seen.has(id)) warnings.push(`${label}: id duplicado ${id}`);
-    seen.add(id);
+    if (!id) {
+      errors.push(`${recLabel}: falta 'id' estable.`);
+      return;
+    }
+    if (seenIds.has(id)) {
+      warnings.push(`${recLabel}: id duplicado '${id}', se conserva pero conviene deduplicar.`);
+    }
+    seenIds.add(id);
 
-    const fisicoRaw = rec.fisico || rec;
-    const tramos = (Array.isArray(rec.tramos) ? rec.tramos : []).map(t => ({
-      pos: Object.prototype.hasOwnProperty.call(V2_POS_ORDER, t.pos) ? t.pos : "Fondo",
-      varName: normVarName_(t.varName || fisicoRaw.varBase),
-      potName: String(t.potName || fisicoRaw.potName || "").trim(),
-      qty: Math.max(0, toSafeNum_(t.qty, 0)),
-      definitivo: t.definitivo !== false,
-      origen: String(t.origen || "").trim()
-    })).sort((a, b) => (V2_POS_ORDER[a.pos] ?? 9) - (V2_POS_ORDER[b.pos] ?? 9));
+    const fisicoRaw = rec.fisico || {
+      w: rec.w, l: rec.l, m: rec.m, s: rec.s,
+      cap: rec.cap, ori: rec.ori, varBase: rec.varBase, potName: rec.potName
+    };
+
+    const rawTramos = Array.isArray(rec.tramos) ? rec.tramos : [];
+    const tramos = rawTramos
+      .map((t, tIdx) => {
+        const pos = Object.prototype.hasOwnProperty.call(V2_POS_ORDER, t.pos) ? t.pos : "Fondo";
+        const varName = normVarName_(t.varName || fisicoRaw.varBase);
+        const rawQty = toSafeNum_(t.qty, 0);
+        const qty = Math.max(0, rawQty);
+        if (rawQty < 0) {
+          warnings.push(`${recLabel} tramo[${tIdx}]: cantidad negativa ajustada a 0.`);
+        }
+        return {
+          pos,
+          varName,
+          potName: String(t.potName || fisicoRaw.potName || "").trim(),
+          qty,
+          definitivo: t.definitivo !== false,
+          origen: String(t.origen || "").trim()
+        };
+      })
+      .sort((a, b) => (V2_POS_ORDER[a.pos] ?? 9) - (V2_POS_ORDER[b.pos] ?? 9));
 
     const calc = calcCapacityV2_(fisicoRaw, tramos);
+    const totalPlants = calc.totalPlants;
+
+    if (tramos.length && calc.capPhys > 0 && Math.abs(calc.capPhys - calc.trSum) > calc.cap) {
+      warnings.push(
+        `${recLabel}: suma de tramos (${calc.trSum}) difiere de capacidad física base (${calc.capPhys}).`
+      );
+    }
+
     const statsRaw = rec.stats || {};
     const heights = normalizeHeightsV2_(rec.heights || statsRaw.heights);
-    let sumPct = 0, sumCnt = 0;
+    let sumPctEst = 0;
+    let sumCountH = 0;
     heights.forEach(h => {
       if (h.status === "NO_APLICA") return;
-      if (h.pctEst !== "") sumPct += toSafeNum_(h.pctEst, 0);
-      if (h.count !== "") sumCnt += toSafeNum_(h.count, 0);
+      if (h.pctEst !== "") sumPctEst += toSafeNum_(h.pctEst, 0);
+      if (h.count !== "") sumCountH += toSafeNum_(h.count, 0);
     });
-    if (sumPct > 100) warnings.push(`${label}: alturas % > 100 (${sumPct}%)`);
-    if (sumCnt > calc.totalPlants) warnings.push(`${label}: alturas cant > total`);
+    if (sumPctEst > 100) {
+      warnings.push(`${recLabel}: porcentajes estimados de altura suman ${sumPctEst}% (>100%).`);
+    }
+    if (sumCountH > totalPlants) {
+      warnings.push(
+        `${recLabel}: plantas contadas en alturas (${sumCountH}) superan total del cantero (${totalPlants}).`
+      );
+    }
 
+    const audit = rec.audit || {};
     const nowIso = new Date().toISOString();
+
+    // 1. Filas para CARGA_NAVES (una por tramo; si no hay tramos, una base)
     if (tramos.length) {
       tramos.forEach(t => {
-        cargaNavesRows.push({ id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izquierdo", provisional:Boolean(rec.provisional), draft:Boolean(rec.draft), posicion:t.pos, variedad:t.varName, maceta:t.potName, cantidad:t.qty, definitivo:t.definitivo, origen:t.origen, cap_fisica_base:calc.capPhys });
-        if (t.definitivo && !rec.draft) tableroByVar[t.varName] = (tableroByVar[t.varName] || 0) + t.qty;
+        cargaNavesRows.push({
+          id_cantero: id,
+          fecha: rec.fecha || "",
+          nave: rec.nave || "",
+          label: recLabel,
+          lado: rec.lado || "Izquierdo",
+          provisional: Boolean(rec.provisional),
+          draft: Boolean(rec.draft),
+          posicion: t.pos,
+          variedad: t.varName,
+          maceta: t.potName,
+          cantidad: t.qty,
+          definitivo: t.definitivo,
+          origen: t.origen,
+          cap_fisica_base: calc.capPhys,
+          orientacion: fisicoRaw.ori || "Horizontal"
+        });
+        if (t.definitivo && !rec.draft) {
+          tableroByVar[t.varName] = (tableroByVar[t.varName] || 0) + t.qty;
+        }
       });
     } else if (calc.capPhys > 0) {
       const vBase = normVarName_(fisicoRaw.varBase);
-      cargaNavesRows.push({ id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izquierdo", provisional:Boolean(rec.provisional), draft:Boolean(rec.draft), posicion:"Fondo", variedad:vBase, maceta:String(fisicoRaw.potName||"").trim(), cantidad:calc.capPhys, definitivo:true, origen:"", cap_fisica_base:calc.capPhys });
-      if (!rec.draft) tableroByVar[vBase] = (tableroByVar[vBase] || 0) + calc.capPhys;
+      cargaNavesRows.push({
+        id_cantero: id,
+        fecha: rec.fecha || "",
+        nave: rec.nave || "",
+        label: recLabel,
+        lado: rec.lado || "Izquierdo",
+        provisional: Boolean(rec.provisional),
+        draft: Boolean(rec.draft),
+        posicion: "Fondo",
+        variedad: vBase,
+        maceta: String(fisicoRaw.potName || "").trim(),
+        cantidad: calc.capPhys,
+        definitivo: true,
+        origen: "",
+        cap_fisica_base: calc.capPhys,
+        orientacion: fisicoRaw.ori || "Horizontal"
+      });
+      if (!rec.draft) {
+        tableroByVar[vBase] = (tableroByVar[vBase] || 0) + calc.capPhys;
+      }
     }
 
-    centralRows.push({ id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izquierdo", provisional:Boolean(rec.provisional), estado:rec.draft?"BORRADOR":"ACTIVO", cap_fisica:calc.capPhys, total_plantas:calc.totalPlants, stock_definitivo:rec.draft?0:(tramos.length?calc.stockDefSum:calc.capPhys), updated_at:(rec.audit&&rec.audit.updatedAt)||nowIso });
-    historialRows.push({ id_cantero:id, label, fecha_relevamiento:rec.fecha||"", total_base:calc.totalPlants, alturas_pct_sum:sumPct, alturas_count_sum:sumCnt, alturas_json:JSON.stringify(heights), exported_at:payload.exportedAt||nowIso });
+    // 2. Fila resumen para CENTRAL
+    centralRows.push({
+      id_cantero: id,
+      fecha: rec.fecha || "",
+      nave: rec.nave || "",
+      label: recLabel,
+      lado: rec.lado || "Izquierdo",
+      provisional: Boolean(rec.provisional),
+      estado: rec.draft ? "BORRADOR" : "ACTIVO",
+      w: calc.w,
+      l: calc.l,
+      m: calc.m,
+      s: calc.s,
+      cap_pm: calc.cap,
+      cap_fisica: calc.capPhys,
+      total_plantas: totalPlants,
+      stock_definitivo: rec.draft ? 0 : (tramos.length ? calc.stockDefSum : calc.capPhys),
+      bajas_act: Math.max(0, toSafeNum_(statsRaw.bajasAct, 0)),
+      bajas_est_pct: Math.max(0, toSafeNum_(statsRaw.bajasEst, 0)),
+      sin_brotes: Math.max(0, toSafeNum_(statsRaw.sbCont, 0)),
+      tutoradas: Math.max(0, toSafeNum_(statsRaw.tutCont, 0)),
+      updated_at: audit.updatedAt || nowIso
+    });
+
+    // 3. Snapshot para HISTORIAL_RELEVAMIENTOS
+    historialRows.push({
+      id_cantero: id,
+      label: recLabel,
+      fecha_relevamiento: rec.fecha || "",
+      alcance: statsRaw.scope || "general",
+      total_base: totalPlants,
+      alturas_pct_sum: sumPctEst,
+      alturas_count_sum: sumCountH,
+      alturas_json: JSON.stringify(heights),
+      revisions: Array.isArray(audit.history || rec.history) ? (audit.history || rec.history).length : 0,
+      exported_at: payload.exportedAt || nowIso
+    });
   });
 
-  const tableroRows = Object.entries(tableroByVar).sort((a, b) => b[1] - a[1]).map(([variedad, stock_definitivo]) => ({ variedad, stock_definitivo }));
-  return { ok:errors.length===0, errors, warnings, meta:{ schemaVersion:payload.schemaVersion, recordsCount:payload.records.length, cargaNavesCount:cargaNavesRows.length }, sheets:{ [cargaSheet]:cargaNavesRows, [centralSheet]:centralRows, [tableroSheet]:tableroRows, [historialSheet]:historialRows } };
-}
-  </script>
+  // 4. Consolidado por variedad para TABLERO
+  const tableroRows = Object.entries(tableroByVar)
+    .sort((a, b) => b[1] - a[1])
+    .map(([variedad, stock_definitivo]) => ({ variedad, stock_definitivo }));
 
-  <script>
-    const jsCode = document.getElementById("v2-source").textContent.trim();
-    const codeBox = document.getElementById("codeBox");
-    const outBox = document.getElementById("outBox");
-    const statusBar = document.getElementById("statusBar");
-    codeBox.textContent = jsCode;
-
-    // Cargar y exponer en window para que lo lea cualquier script o consola
-    const apiFactory = new Function(`${jsCode}\nreturn { validateAndMapV2, calcCapacityV2_, normalizeHeightsV2_ };`);
-    const ControlNavesV2 = apiFactory();
-    window.ControlNavesV2 = ControlNavesV2;
-    window.validateAndMapV2 = ControlNavesV2.validateAndMapV2;
-
-    function runDemo() {
-      const sample = {
-        schemaVersion: 2,
-        sourceSystem: "control_naves_alta_prueba_v2",
-        exportedAt: new Date().toISOString(),
-        records: [{
-          id: "demo_1", fecha: "2026-12-21", nave: "Inv.-01", label: "Inv.-01 · Izq 1", lado: "Izquierdo",
-          fisico: { w: 10, l: 4, m: 0, s: 0, cap: 18, varBase: "CORATINA", potName: "Alber" },
-          tramos: [
-            { pos: "Fondo", varName: "CORATINA", potName: "Alber", qty: 360, definitivo: true, origen: "Cámara 1" },
-            { pos: "Frente", varName: "I18", potName: "Alber", qty: 180, definitivo: true, origen: "Inv.-01" }
-          ]
-        }]
-      };
-      const res = window.validateAndMapV2(sample);
-      statusBar.className = `status ${res.ok ? "ok-txt" : "err-txt"}`;
-      statusBar.textContent = res.ok ? `OK · ${res.meta.cargaNavesCount} filas en CARGA_NAVES · Avisos: ${res.warnings.length}` : `ERROR: ${res.errors.join(" | ")}`;
-      outBox.textContent = JSON.stringify(res, null, 2);
+  return {
+    ok: errors.length === 0,
+    errors,
+    warnings,
+    meta: {
+      schemaVersion: payload.schemaVersion,
+      sourceSystem: payload.sourceSystem || "unknown",
+      exportedAt: payload.exportedAt || null,
+      recordsCount: payload.records.length,
+      cargaNavesCount: cargaNavesRows.length
+    },
+    sheets: {
+      [cargaSheetName]: cargaNavesRows,
+      [centralSheetName]: centralRows,
+      [tableroSheetName]: tableroRows,
+      [historialSheetName]: historialRows
     }
-
-    document.getElementById("btnRunDemo").addEventListener("click", runDemo);
-    document.getElementById("btnCopy").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(jsCode); }
-      catch (_) { const ta = Object.assign(document.createElement("textarea"), { value: jsCode }); document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-      statusBar.className = "status ok-txt";
-      statusBar.textContent = "Código .js copiado al portapapeles.";
-    });
-    document.getElementById("btnDownload").addEventListener("click", () => {
-      const url = URL.createObjectURL(new Blob([jsCode], { type: "application/javascript;charset=utf-8" }));
-      const a = Object.assign(document.createElement("a"), { href: url, download: "validateAndMapV2.js" });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
-
-    runDemo();
-  </script>
-</body>
-</html>
+  };
+}
