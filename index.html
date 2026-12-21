@@ -14,11 +14,11 @@
     html, body { margin:0; background:var(--bg); color:var(--white); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif; color-scheme:dark; }
     button, input, select, textarea { font:inherit; }
     button { cursor:pointer; touch-action:manipulation; }
-    .app { max-width:760px; margin:auto; padding:max(10px,env(safe-area-inset-top)) 12px 96px; display:flex; flex-direction:column; gap:8px; }
-    .bar { display:grid; grid-template-columns:1fr auto auto auto auto auto; gap:6px; align-items:center; }
-    @media (max-width:640px) { .bar { grid-template-columns:1fr 1fr 1fr; } #naveSel { grid-column:1 / -1; } }
+    .app { max-width:780px; margin:auto; padding:max(10px,env(safe-area-inset-top)) 12px 96px; display:flex; flex-direction:column; gap:8px; }
+    .bar { display:grid; grid-template-columns:1fr auto auto auto auto auto auto; gap:6px; align-items:center; }
+    @media (max-width:700px) { .bar { grid-template-columns:repeat(3,1fr); } #naveSel { grid-column:1 / -1; } }
     select, input.txt { height:44px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--white); padding:0 10px; font-weight:700; outline:none; width:100%; }
-    .pill-btn { height:44px; padding:0 11px; border-radius:10px; border:1px solid var(--border); background:var(--surface2); color:var(--white); font-weight:700; font-size:12px; white-space:nowrap; }
+    .pill-btn { height:44px; padding:0 10px; border-radius:10px; border:1px solid var(--border); background:var(--surface2); color:var(--white); font-weight:700; font-size:12px; white-space:nowrap; }
     .pill-btn.active { background:var(--orange); color:#000; border-color:var(--orange); }
     .display { background:var(--surface); border:1px solid #333; border-radius:16px; padding:12px 14px; }
     .display-split { display:grid; grid-template-columns:minmax(145px,.9fr) 1.35fr; gap:12px; align-items:start; }
@@ -85,6 +85,13 @@
     .tramo-mini { background:rgba(0,0,0,.74); color:#fff; border-left:4px solid var(--orange); border-bottom:1px solid rgba(255,255,255,.1); border-radius:5px; padding:3px 5px; font-size:10px; line-height:1.25; text-shadow:none; }
     .card-btns { display:flex; gap:4px; margin-top:5px; }
     .card-btns button { flex:1; height:28px; border-radius:6px; border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.8); color:#fff; font-size:11px; font-weight:700; text-shadow:none; }
+    .tbl { width:100%; border-collapse:collapse; font-size:12px; }
+    .tbl th, .tbl td { border-bottom:1px solid #2c2c2e; padding:7px 6px; text-align:left; }
+    .tbl th { color:var(--gray); font-size:11px; text-transform:uppercase; }
+    .tbl input, .tbl select { width:100%; height:36px; border-radius:8px; border:1px solid var(--border); background:#121214; color:var(--white); padding:0 6px; font-size:12px; }
+    .stats-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:6px; }
+    @media (max-width:520px) { .stats-grid { grid-template-columns:1fr; } }
+    .stats-grid input, .stats-grid select { width:100%; height:40px; border-radius:9px; border:1px solid var(--border); background:#121214; color:var(--white); padding:0 10px; font-weight:700; }
     .editor-box textarea, .motor-out { width:100%; min-height:160px; border-radius:10px; border:1px solid var(--border); background:#121214; color:var(--white); padding:10px; font-size:12px; line-height:1.4; resize:vertical; outline:none; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
     .utils-row { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
     .bottom { display:grid; grid-template-columns:1fr auto auto; gap:6px; }
@@ -95,6 +102,8 @@
     .toast button { background:var(--orange); color:#000; border:none; border-radius:7px; padding:5px 9px; font-weight:800; }
     .check-inline { display:flex; align-items:center; gap:8px; font-size:12px; color:#e5e5ea; margin:6px 0; }
     .check-inline input { width:16px; height:16px; accent-color:var(--orange); }
+    .warn-txt { color:var(--orange); font-weight:700; }
+    .ok-txt { color:var(--green); font-weight:700; }
     .hidden { display:none !important; }
   </style>
 </head>
@@ -105,6 +114,8 @@
     <button type="button" class="pill-btn" id="btnAddNave">+ Nave</button>
     <button type="button" class="pill-btn" id="btnKeepBase" title="Alternar entre iniciar en 0 o mantener Ancho/Largo">Base: 0</button>
     <button type="button" class="pill-btn active" id="btnViewNave">Nave</button>
+    <button type="button" class="pill-btn" id="btnViewAlturas">Alturas</button>
+    <button type="button" class="pill-btn" id="btnViewStats">Sin brotes / Bajas</button>
     <button type="button" class="pill-btn" id="btnViewAll">Todas</button>
     <button type="button" class="pill-btn" id="btnViewMotor">Motor v2</button>
   </div>
@@ -200,6 +211,54 @@
     </section>
   </div>
 
+  <section id="panelAlturas" class="hidden box">
+    <div class="sub" style="margin:0 0 8px">
+      <span>Alturas · <strong id="altNaveLabel">Inv.-01</strong></span>
+      <span>Base nave: <strong id="altBaseTotal">0</strong></span>
+    </div>
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Rango</th>
+          <th>Estado</th>
+          <th>Cant.</th>
+          <th>% Est.</th>
+        </tr>
+      </thead>
+      <tbody id="alturasBody"></tbody>
+    </table>
+    <div class="sub">
+      <span>Suma Cant.: <strong id="altSumCnt">0</strong></span>
+      <span>Suma % Est.: <strong id="altSumPct">0%</strong></span>
+      <span id="altCheckMsg" class="ok-txt">OK</span>
+    </div>
+  </section>
+
+  <section id="panelStats" class="hidden box">
+    <div class="sub" style="margin:0 0 8px">
+      <span>Sin brotes / Bajas · <strong id="stNaveLabel">Inv.-01</strong></span>
+      <span>Base nave: <strong id="stBaseTotal">0</strong></span>
+    </div>
+    <div class="stats-grid">
+      <div class="box"><label>Bajas actuales (cant.)</label><input id="stBajasAct" type="number" min="0" value="0"></div>
+      <div class="box"><label>Bajas estimadas (%)</label><input id="stBajasEst" type="number" min="0" max="100" step="0.1" value="0"></div>
+      <div class="box"><label>Sin brotes (cant.)</label><input id="stSbCont" type="number" min="0" value="0"></div>
+      <div class="box"><label>Tutoradas (cant.)</label><input id="stTutCont" type="number" min="0" value="0"></div>
+      <div class="box" style="grid-column:1 / -1;">
+        <label>Alcance del relevamiento</label>
+        <select id="stScope">
+          <option value="general">general</option>
+          <option value="muestra">muestra</option>
+          <option value="parcial">parcial</option>
+        </select>
+      </div>
+    </div>
+    <div class="sub">
+      <span>% Bajas vs base: <strong id="stPctBajas">0%</strong></span>
+      <span>% Sin brotes vs base: <strong id="stPctSb">0%</strong></span>
+    </div>
+  </section>
+
   <section id="panelAll" class="hidden box">
     <div class="display-split">
       <div>
@@ -231,7 +290,7 @@
   </section>
 
   <section id="editorPanel" class="hidden box editor-box">
-    <label>Resumen editable (ejecutivo + detalle)</label>
+    <label>Resumen editable (ejecutivo + detalle + relevamiento)</label>
     <textarea id="resumenEditable" spellcheck="false"></textarea>
     <div style="display:flex;gap:6px;margin-top:6px;">
       <button type="button" class="mini-btn" id="btnRefrescarResumen">Regenerar</button>
@@ -317,7 +376,7 @@ let db = {
   caps: [...DEFAULT_CAPS],
   pots: [...DEFAULT_POTS],
   variedades: [...DEFAULT_VARIEDADES],
-  naves: { "Inv.-01": { loc:"Izq", ori:"Hor.", pot:"Alber", items:[] } }
+  naves: { "Inv.-01": { loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:{ bajasAct:0, bajasEst:0, sbCont:0, tutCont:0, scope:"general" }, heights:cnNormalizeHeights_([]) } }
 };
 
 function cnNormalizeHeights_(raw) {
@@ -328,6 +387,17 @@ function cnNormalizeHeights_(raw) {
     const pctEst = it.pctEst === "" || it.pctEst === null || it.pctEst === undefined ? "" : Math.max(0, cnNum_(it.pctEst, 0));
     return { cat, status, count, pctEst };
   });
+}
+
+function cnNormalizeStats_(raw) {
+  const s = raw || {};
+  return {
+    bajasAct: Math.max(0, cnNum_(s.bajasAct, 0)),
+    bajasEst: Math.max(0, cnNum_(s.bajasEst, 0)),
+    sbCont: Math.max(0, cnNum_(s.sbCont, 0)),
+    tutCont: Math.max(0, cnNum_(s.tutCont, 0)),
+    scope: ["general","muestra","parcial"].includes(s.scope) ? s.scope : "general"
+  };
 }
 
 function computeCanteroMath_(input, options) {
@@ -409,6 +479,7 @@ function validateAndMapControlNavesV2(input) {
     const math = computeCanteroMath_(rec, { baseEsReferencia: baseRef });
     const varBase = normVar(rec.varName || (rec.fisico && rec.fisico.varBase) || rec.v1Name);
     const potBase = normPot(rec.pot || (rec.fisico && rec.fisico.potName) || "Alber");
+    const stats = cnNormalizeStats_(rec.stats);
 
     if (math.tramos.length) {
       math.tramos.forEach(t => {
@@ -433,10 +504,12 @@ function validateAndMapControlNavesV2(input) {
       if (!isDraft && varBase) tableroMap[varBase] = (tableroMap[varBase] || 0) + math.capPhysical;
     }
 
-    const heights = cnNormalizeHeights_(rec.heights || (rec.stats && rec.stats.heights));
+    const heights = cnNormalizeHeights_(rec.heights || stats.heights);
     let sumPct = 0, sumCnt = 0;
     heights.forEach(h => { if (h.status !== "NO_APLICA") { sumPct += cnNum_(h.pctEst, 0); sumCnt += cnNum_(h.count, 0); } });
     if (sumPct > 100) warnings.push(`${label}: alturas % > 100 (${sumPct}%).`);
+    if (sumCnt > math.total) warnings.push(`${label}: alturas cant (${sumCnt}) > total (${math.total}).`);
+    if (stats.bajasAct > math.total) warnings.push(`${label}: bajas actuales (${stats.bajasAct}) > total (${math.total}).`);
 
     centralRows.push({
       id_cantero:id, fecha:rec.fecha||"", nave:rec.nave||"", label, lado:rec.lado||"Izq",
@@ -444,12 +517,13 @@ function validateAndMapControlNavesV2(input) {
       w:math.w, l:math.l, m:math.m, s:math.s, cap_pm:math.cap,
       cap_fisica:math.capPhysical, tramos_total:math.tramosSum, plantas_reales:math.total,
       stock_definitivo:isDraft?0:(baseRef&&math.tramos.length?math.stockDefTramos:math.total),
+      bajas_act:stats.bajasAct, bajas_est_pct:stats.bajasEst, sin_brotes:stats.sbCont, tutoradas:stats.tutCont,
       updated_at:rec.updatedAt || new Date().toISOString()
     });
     historialRows.push({
-      id_cantero:id, label, fecha_relevamiento:rec.fecha||"", total_base:math.total,
-      alturas_pct_sum:sumPct, alturas_count_sum:sumCnt, alturas_json:JSON.stringify(heights),
-      exported_at:payload.exportedAt || new Date().toISOString()
+      id_cantero:id, label, fecha_relevamiento:rec.fecha||"", alcance:stats.scope,
+      total_base:math.total, alturas_pct_sum:sumPct, alturas_count_sum:sumCnt,
+      alturas_json:JSON.stringify(heights), exported_at:payload.exportedAt || new Date().toISOString()
     });
   });
 
@@ -466,7 +540,12 @@ function validateAndMapControlNavesV2(input) {
 
 window.ControlNavesV2 = { computeCanteroMath_, validateAndMapControlNavesV2 };
 
-const nave = () => (db.naves[db.active] ||= { loc:"Izq", ori:"Hor.", pot:"Alber", items:[] });
+const nave = () => {
+  const n = (db.naves[db.active] ||= { loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:cnNormalizeStats_({}), heights:cnNormalizeHeights_([]) });
+  n.stats = cnNormalizeStats_(n.stats);
+  n.heights = cnNormalizeHeights_(n.heights);
+  return n;
+};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(_){ toast("Aviso: sin espacio en almacenamiento local", null); } };
 const getVarSelectVal = selId => { const v = $(selId).value; return (v === "__NONE__" || v === "__NEW__") ? "" : v; };
 const hasMainCalcData = i => Boolean((+i.w || 0) || (+i.l || 0) || (+i.m || 0) || (+i.s || 0));
@@ -523,9 +602,16 @@ function sanitizeDb(raw) {
       ...i, id:String(i.id || makeId()), total:Math.round(+i.total),
       tramos:Array.isArray(i.tramos) ? i.tramos.map(t => ({ ...t, qty:Math.round(+t?.qty || 0) })) : []
     })) : [];
-    cleanNaves[name] = { loc:["Izq","Der","Cant."].includes(v.loc)?v.loc:"Izq", ori:["Hor.","Ver."].includes(v.ori)?v.ori:"Hor.", pot:normPot(v.pot), items };
+    cleanNaves[name] = {
+      loc:["Izq","Der","Cant."].includes(v.loc)?v.loc:"Izq",
+      ori:["Hor.","Ver."].includes(v.ori)?v.ori:"Hor.",
+      pot:normPot(v.pot),
+      items,
+      stats:cnNormalizeStats_(v.stats),
+      heights:cnNormalizeHeights_(v.heights)
+    };
   }
-  if (!Object.keys(cleanNaves).length) cleanNaves["Inv.-01"] = { loc:"Izq", ori:"Hor.", pot:"Alber", items:[] };
+  if (!Object.keys(cleanNaves).length) cleanNaves["Inv.-01"] = { loc:"Izq", ori:"Hor.", pot:"Alber", items:[], stats:cnNormalizeStats_({}), heights:cnNormalizeHeights_([]) };
   const caps = Array.isArray(raw.caps) && raw.caps.length ? raw.caps.map(x => Math.round(+x)).filter(x => x > 0) : [...DEFAULT_CAPS];
   const customPots = (Array.isArray(raw.pots)?raw.pots:[]).map(normPot).filter(p => !DEFAULT_POTS.includes(p));
   const customVars = (Array.isArray(raw.variedades)?raw.variedades:[]).map(normVar).filter(v => v && !DEFAULT_VARIEDADES.includes(v));
@@ -617,12 +703,20 @@ function buildSummaryText() {
   const isAll = !$("panelAll").classList.contains("hidden");
   const keys = isAll ? [...new Set([...DEFAULT_NAVES,...Object.keys(db.naves)])].filter(k => (db.naves[k]?.items?.length||0) > 0) : [db.active];
   const lines = ["CONTROL NAVES - VIVERO LOS AROMOS", "\nRESUMEN EJECUTIVO:"];
-  keys.forEach(k => { const items = db.naves[k]?.items||[]; lines.push(`• ${k}: ${fmt(sumItems(items))} | ${formatVars(collectBreakdown(items).varMap)}`); });
+  keys.forEach(k => {
+    const nObj = db.naves[k];
+    const items = nObj?.items||[];
+    const st = cnNormalizeStats_(nObj?.stats);
+    lines.push(`• ${k}: ${fmt(sumItems(items))} | ${formatVars(collectBreakdown(items).varMap)} | Bajas:${st.bajasAct} (${st.bajasEst}%) · Sin brotes:${st.sbCont} · Tutoradas:${st.tutCont}`);
+  });
   lines.push("\nDETALLE:");
   keys.forEach(k => {
-    const items = db.naves[k]?.items||[];
+    const nObj = db.naves[k];
+    const items = nObj?.items||[];
     lines.push(`\n[${k}]`);
     items.forEach(i => lines.push(i.type==="cantero" ? `- ${i.loc} ${i.num} [${itemVarLabel(i)}] (${i.ori}, ${normPot(i.pot)}): ${fmt(i.total)}${i._draft?" [BORRADOR]":""}${i.m?` | PM:${i.m>0?"+":""}${i.m}`:""}${i.tramos?.length?` | Tramos: ${i.tramos.map(t=>t.label).join(" + ")}`:""}` : `- ${i.label} [${itemVarLabel(i)}]: ${fmt(i.total)}`));
+    const hs = cnNormalizeHeights_(nObj?.heights).filter(h => h.count !== "" || h.pctEst !== "" || h.status !== "PENDIENTE");
+    if (hs.length) lines.push("  Alturas: " + hs.map(h => `${h.cat} [${h.status}] cant:${h.count||0} %:${h.pctEst||0}`).join(" | "));
   });
   return lines.join("\n");
 }
@@ -634,6 +728,54 @@ function renderCaps() {
 }
 
 function renum() { const c = { Izq:0, Der:0, "Cant.":0 }; nave().items.forEach(i => { if (i.type==="cantero") { c[i.loc]=(c[i.loc]||0)+1; i.num=c[i.loc]; } }); }
+
+function renderAlturas() {
+  const n = nave();
+  const baseTotal = sumItems(n.items);
+  $("altNaveLabel").textContent = db.active;
+  $("altBaseTotal").textContent = fmt(baseTotal);
+
+  $("alturasBody").innerHTML = n.heights.map((h, idx) => `
+    <tr>
+      <td><strong>${esc(h.cat)}</strong></td>
+      <td>
+        <select data-hidx="${idx}" data-hf="status">
+          ${CN_HEIGHT_STATUSES.map(st => `<option value="${st}"${h.status===st?" selected":""}>${st}</option>`).join("")}
+        </select>
+      </td>
+      <td><input type="number" min="0" data-hidx="${idx}" data-hf="count" value="${esc(h.count)}" placeholder="0"></td>
+      <td><input type="number" min="0" max="100" step="0.1" data-hidx="${idx}" data-hf="pctEst" value="${esc(h.pctEst)}" placeholder="0"></td>
+    </tr>
+  `).join("");
+
+  let sumCnt = 0, sumPct = 0;
+  n.heights.forEach(h => {
+    if (h.status === "NO_APLICA") return;
+    if (h.count !== "") sumCnt += cnNum_(h.count, 0);
+    if (h.pctEst !== "") sumPct += cnNum_(h.pctEst, 0);
+  });
+  $("altSumCnt").textContent = fmt(sumCnt);
+  $("altSumPct").textContent = `${sumPct}%`;
+  const overPct = sumPct > 100, overCnt = sumCnt > baseTotal;
+  $("altCheckMsg").className = (overPct || overCnt) ? "warn-txt" : "ok-txt";
+  $("altCheckMsg").textContent = overPct ? "Aviso: % > 100" : (overCnt ? "Aviso: cant > base" : "OK");
+}
+
+function renderStats() {
+  const n = nave();
+  const baseTotal = sumItems(n.items);
+  $("stNaveLabel").textContent = db.active;
+  $("stBaseTotal").textContent = fmt(baseTotal);
+  $("stBajasAct").value = n.stats.bajasAct;
+  $("stBajasEst").value = n.stats.bajasEst;
+  $("stSbCont").value = n.stats.sbCont;
+  $("stTutCont").value = n.stats.tutCont;
+  $("stScope").value = n.stats.scope;
+  const pctB = baseTotal > 0 ? ((n.stats.bajasAct / baseTotal) * 100).toFixed(1) : "0.0";
+  const pctS = baseTotal > 0 ? ((n.stats.sbCont / baseTotal) * 100).toFixed(1) : "0.0";
+  $("stPctBajas").textContent = `${pctB}%`;
+  $("stPctSb").textContent = `${pctS}%`;
+}
 
 function render() {
   syncSelects();
@@ -666,16 +808,19 @@ function render() {
   });
   $("colIzq").innerHTML = izqHtml.join(""); $("colDer").innerHTML = derHtml.join(""); $("otrosList").innerHTML = otrosHtml.join("");
   $("sumIzq").textContent = fmt(sIzq); $("sumDer").textContent = fmt(sDer);
+  if (!$("panelAlturas").classList.contains("hidden")) renderAlturas();
+  if (!$("panelStats").classList.contains("hidden")) renderStats();
   if (!$("editorPanel").classList.contains("hidden")) $("resumenEditable").value = buildSummaryText();
 }
 
 function renderAll() {
   let g = 0; const all = [], allNames = [...new Set([...DEFAULT_NAVES, ...Object.keys(db.naves)])];
   $("allRows").innerHTML = allNames.map(k => {
-    const items = db.naves[k]?.items||[], sub = sumItems(items); g += sub;
+    const nObj = db.naves[k], items = nObj?.items||[], sub = sumItems(items); g += sub;
     items.forEach(i => all.push({ ...i, _nave:k }));
     const vars = Object.keys(collectBreakdown(items).varMap).join(", ");
-    return `<div style="display:flex;justify-content:space-between;align-items:center;background:#121214;padding:9px 10px;border-radius:10px;"><div><strong>${esc(k)}</strong><div style="font-size:11px;color:var(--gray)">${items.length} reg.${vars?" · "+esc(vars):""}</div></div><div style="display:flex;gap:8px;align-items:center"><strong style="color:var(--orange)">${fmt(sub)}</strong><button type="button" class="pill-btn" style="height:32px" data-open="${esc(k)}">Abrir</button></div></div>`;
+    const st = cnNormalizeStats_(nObj?.stats);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;background:#121214;padding:9px 10px;border-radius:10px;"><div><strong>${esc(k)}</strong><div style="font-size:11px;color:var(--gray)">${items.length} reg. · Bajas:${st.bajasAct} · SB:${st.sbCont}${vars?" · "+esc(vars):""}</div></div><div style="display:flex;gap:8px;align-items:center"><strong style="color:var(--orange)">${fmt(sub)}</strong><button type="button" class="pill-btn" style="height:32px" data-open="${esc(k)}">Abrir</button></div></div>`;
   }).join("");
   const { varMap, rows } = collectBreakdown(all, true);
   $("allTotal").textContent = fmt(g); renderSideBreakdown($("allBreakdownList"), rows); renderVarBadges($("allVarLine"), varMap);
@@ -687,12 +832,15 @@ function buildPayloadV2(onlyActive) {
   const records = [];
   keys.forEach(k => {
     const n = db.naves[k]; if (!n) return;
+    const stats = cnNormalizeStats_(n.stats);
+    const heights = cnNormalizeHeights_(n.heights);
     n.items.forEach(i => {
       if (i.type !== "cantero") return;
       records.push({
         id:i.id, fecha, nave:k, label:`${k} · ${i.loc} ${i.num||""}`.trim(), lado:i.loc,
         draft:Boolean(i._draft), w:i.w, l:i.l, m:i.m, s:i.s, cap:i.cap, ori:i.ori,
-        pot:normPot(i.pot), varName:normVar(i.varName||i.v1Name), tramos:clone(i.tramos||[])
+        pot:normPot(i.pot), varName:normVar(i.varName||i.v1Name), tramos:clone(i.tramos||[]),
+        stats, heights
       });
     });
   });
@@ -712,6 +860,29 @@ function resetForm(keepPot = true, keepDraft = false) {
   $("m").value = 0; $("s").value = 0;
   if (!keepPot) $("pot").value = normPot(nave().pot);
 }
+
+$("alturasBody").addEventListener("change", e => {
+  const idx = e.target.dataset.hidx, field = e.target.dataset.hf;
+  if (idx === undefined || !field) return;
+  const h = nave().heights[+idx]; if (!h) return;
+  if (field === "status") h.status = e.target.value;
+  else h[field] = e.target.value === "" ? "" : Math.max(0, cnNum_(e.target.value, 0));
+  save(); renderAlturas();
+});
+
+["stBajasAct","stBajasEst","stSbCont","stTutCont","stScope"].forEach(id => {
+  $(id).addEventListener("change", () => {
+    const n = nave();
+    n.stats = cnNormalizeStats_({
+      bajasAct: $("stBajasAct").value,
+      bajasEst: $("stBajasEst").value,
+      sbCont: $("stSbCont").value,
+      tutCont: $("stTutCont").value,
+      scope: $("stScope").value
+    });
+    save(); renderStats();
+  });
+});
 
 $("chkBaseEsReferencia").addEventListener("change", e => { db.baseEsReferencia = e.target.checked; save(); syncDraftFromTramos(); render(); });
 $("btnMapNaveV2").addEventListener("click", () => runMotorV2(true));
@@ -754,7 +925,7 @@ $("baseVarSel").addEventListener("change", () => {
 document.querySelectorAll("#locSeg .seg-btn").forEach(b => b.addEventListener("click", () => { nave().loc=b.dataset.loc; save(); syncDraftFromTramos(); render(); }));
 document.querySelectorAll("#oriSeg .seg-btn").forEach(b => b.addEventListener("click", () => { nave().ori=b.dataset.ori; save(); syncDraftFromTramos(); render(); }));
 $("naveSel").addEventListener("change", () => { discardDraft(); db.active=$("naveSel").value; resetForm(false); save(); render(); });
-$("btnAddNave").addEventListener("click", () => { const clean=prompt("Nombre de nave o sección:")?.trim(); if(!clean)return; discardDraft(); db.naves[clean]||={loc:"Izq",ori:"Hor.",pot:normPot(nave().pot),items:[]}; db.active=clean; resetForm(false); save(); render(); toast(`Nave ${clean} lista`,null); });
+$("btnAddNave").addEventListener("click", () => { const clean=prompt("Nombre de nave o sección:")?.trim(); if(!clean)return; discardDraft(); db.naves[clean]||={loc:"Izq",ori:"Hor.",pot:normPot(nave().pot),items:[],stats:cnNormalizeStats_({}),heights:cnNormalizeHeights_([])}; db.active=clean; resetForm(false); save(); render(); toast(`Nave ${clean} lista`,null); });
 $("btnAddTramo").addEventListener("click", () => {
   const tw=+$("trW").value||0, tl=+$("trL").value||0, pmDelta=+$("trPmDelta").value||0, loose=+$("trLoose").value||0;
   if (!tw&&!tl&&!pmDelta&&!loose) return;
@@ -784,7 +955,7 @@ $("panelNave").addEventListener("click", e => {
 $("btnMR").addEventListener("click", () => window.scrollTo({top:0,behavior:"smooth"}));
 $("btnAC").addEventListener("click", () => { resetForm(true,false); save(); render(); });
 $("btnMC").addEventListener("click", () => { if(!confirm(`¿Borrar ${db.active}?`))return; const prev=JSON.stringify(db); draftId=null;editId=null;tramos=[];nave().items=[]; save(); render(); toast("Nave limpia",prev); });
-$("btnClearAll").addEventListener("click", () => { if(!confirm("¿Vaciar todas las naves?"))return; const prev=JSON.stringify(db); draftId=null;editId=null;tramos=[];db.naves={[db.active]:{loc:"Izq",ori:"Hor.",pot:"Alber",items:[]}}; save(); render(); renderAll(); toast("Todo vaciado",prev); });
+$("btnClearAll").addEventListener("click", () => { if(!confirm("¿Vaciar todas las naves?"))return; const prev=JSON.stringify(db); draftId=null;editId=null;tramos=[];db.naves={[db.active]:{loc:"Izq",ori:"Hor.",pot:"Alber",items:[],stats:cnNormalizeStats_({}),heights:cnNormalizeHeights_([])}}; save(); render(); renderAll(); toast("Todo vaciado",prev); });
 $("btnExportJson").addEventListener("click", () => { const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:"application/json"})); const a=Object.assign(document.createElement("a"),{href:url,download:`canteros_express_${new Date().toISOString().slice(0,10)}.json`}); a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); });
 $("btnImportJson").addEventListener("click", () => $("importFile").click());
 $("importFile").addEventListener("change", e => { const file=e.target.files[0]; if(!file)return; const r=new FileReader(); r.onload=()=>{ try{ const prev=JSON.stringify(db); const clean=sanitizeDb(JSON.parse(r.result)); if(!clean)throw new Error(); draftId=null; db=clean; cap=db.caps.includes(cap)?cap:db.caps[0]; resetForm(false); save(); render(); if(!$("panelAll").classList.contains("hidden"))renderAll(); toast("Respaldo importado",prev); }catch(_){alert("Archivo JSON inválido.");} }; r.readAsText(file); e.target.value=""; });
@@ -792,16 +963,24 @@ $("btnResetCatalog").addEventListener("click", () => { if(!confirm("¿Restaurar 
 
 function switchPanel(mode) {
   $("panelNave").classList.toggle("hidden", mode !== "nave");
+  $("panelAlturas").classList.toggle("hidden", mode !== "alturas");
+  $("panelStats").classList.toggle("hidden", mode !== "stats");
   $("panelAll").classList.toggle("hidden", mode !== "all");
   $("panelMotor").classList.toggle("hidden", mode !== "motor");
   $("btnViewNave").classList.toggle("active", mode === "nave");
+  $("btnViewAlturas").classList.toggle("active", mode === "alturas");
+  $("btnViewStats").classList.toggle("active", mode === "stats");
   $("btnViewAll").classList.toggle("active", mode === "all");
   $("btnViewMotor").classList.toggle("active", mode === "motor");
+  if (mode === "alturas") renderAlturas();
+  if (mode === "stats") renderStats();
   if (mode === "all") renderAll();
   if (mode === "motor") runMotorV2(true);
   if (mode === "nave") render();
 }
 $("btnViewNave").addEventListener("click", () => switchPanel("nave"));
+$("btnViewAlturas").addEventListener("click", () => switchPanel("alturas"));
+$("btnViewStats").addEventListener("click", () => switchPanel("stats"));
 $("btnViewAll").addEventListener("click", () => switchPanel("all"));
 $("btnViewMotor").addEventListener("click", () => switchPanel("motor"));
 $("allRows").addEventListener("click", e => { const k=e.target.dataset.open; if(!k)return; discardDraft(); db.active=k; switchPanel("nave"); });
