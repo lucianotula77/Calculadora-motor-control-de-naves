@@ -1,70 +1,11 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Calculadora / Motor Control de Naves — JSON v2</title>
-  <style>
-    :root {
-      --bg:#000; --surface:#141416; --surface2:#1f1f23; --orange:#ff9f0a;
-      --green:#30d158; --red:#ff453a; --border:#3a3a3c; --gray:#a1a1a6;
-    }
-    * { box-sizing:border-box; }
-    body {
-      margin:0; background:var(--bg); color:#fff;
-      font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif; padding:16px;
-    }
-    .wrap { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
-    .bar {
-      background:var(--surface); border:1px solid var(--border); border-radius:12px;
-      padding:12px 14px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;
-    }
-    .title { color:var(--orange); font-weight:800; font-size:14px; letter-spacing:.4px; }
-    .sub { color:var(--gray); font-size:12px; }
-    .btns { display:flex; gap:8px; flex-wrap:wrap; }
-    button {
-      height:36px; padding:0 14px; border-radius:9px; border:1px solid var(--border);
-      background:var(--surface2); color:#fff; font-weight:700; font-size:12px; cursor:pointer;
-    }
-    button.primary { background:var(--orange); color:#000; border-color:var(--orange); }
-    button.ok { color:var(--green); border-color:var(--green); }
-    .status { font-size:12px; font-weight:700; }
-    .ok-txt { color:var(--green); }
-    .err-txt { color:var(--red); }
-    pre {
-      margin:0; background:var(--surface); border:1px solid var(--border); border-radius:12px;
-      padding:14px; overflow:auto; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-      font-size:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; color:#e5e5ea; max-height:420px;
-    }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="bar">
-      <div>
-        <div class="title">MOTOR JSON v2 — VIVERO LOS AROMOS S.A.</div>
-        <div class="sub">Expuesto en <code>window.ControlNavesV2</code> · Listo para copiar a <code>Codigo_dev.gs</code></div>
-      </div>
-      <div class="btns">
-        <button type="button" class="primary" id="btnRunDemo">Probar demo JSON v2</button>
-        <button type="button" id="btnCopy">Copiar .js</button>
-        <button type="button" class="ok" id="btnDownload">Descargar .js</button>
-      </div>
-    </div>
-    <div id="statusBar" class="status">Esperando prueba...</div>
-    <pre id="outBox"></pre>
-    <pre id="codeBox"></pre>
-  </div>
-
-  <script id="v2-source" type="text/plain">
 /**
- * Validador y mapeador del contrato JSON v2 para Vivero Los Aromos S.A.
- * Compatible con JavaScript (navegador/Node) y Google Apps Script (V8).
- * No modifica ni escribe directamente en las hojas: devuelve payloads listos y auditoría.
+ * Motor unificado Canteros Express -> Control NAVES (Vivero Los Aromos S.A.)
+ * Fuente única de verdad para cálculo físico, tramos, croquis, QA y mapeo JSON v2.
  */
 
-const V2_SCHEMA_VERSION = 2;
-const V2_HEIGHT_CATS = [
+const CN_SCHEMA_VERSION = 2;
+const CN_POS_ORDER = { Fondo: 0, Medio: 1, Centro: 1, Frente: 2, Suelto: 3, Tramo: 4 };
+const CN_HEIGHT_CATS = [
   "≥60 cm",
   "≥50 y <60 cm",
   "≥40 y <50 cm",
@@ -72,58 +13,187 @@ const V2_HEIGHT_CATS = [
   "≥20 y <30 cm",
   "<20 cm"
 ];
-const V2_HEIGHT_STATUSES = ["PENDIENTE", "CONFIRMADO_0", "NO_APLICA", "VACIO"];
-const V2_POS_ORDER = { Fondo: 0, Centro: 1, Medio: 1, Frente: 2, Suelto: 3 };
+const CN_HEIGHT_STATUSES = ["PENDIENTE", "CONFIRMADO_0", "NO_APLICA", "VACIO"];
+const CN_POT_ALIASES = {
+  alber: "Alber",
+  "maceta 7*7": "Maceta 7*7",
+  "soplado 1l": "Soplado 1L",
+  "soplado 2l": "Soplado 2L",
+  "soplado 4l": "Soplado 4L",
+  chasico: "Chasico",
+  funes: "Funes"
+};
 
-function normVarName_(v) {
-  return String(v || "").trim().toUpperCase();
+function cnNormVar_(v) {
+  return String(v || "").trim().replace(/\s+/g, " ").toUpperCase();
 }
 
-function toSafeNum_(v, fallback) {
+function cnNormPot_(p) {
+  const s = String(p || "").trim().replace(/\s+/g, " ");
+  if (!s) return "Alber";
+  return CN_POT_ALIASES[s.toLowerCase()] || s;
+}
+
+function cnNum_(v, fallback) {
   const n = Number(v);
   return Number.isFinite(n) ? n : (fallback || 0);
 }
 
-function normalizeHeightsV2_(rawHeights) {
-  return V2_HEIGHT_CATS.map((cat, idx) => {
-    const it = Array.isArray(rawHeights) && rawHeights[idx] ? rawHeights[idx] : {};
-    const status = V2_HEIGHT_STATUSES.includes(it.status) ? it.status : "PENDIENTE";
+function cnClone_(obj) {
+  if (typeof structuredClone === "function") return structuredClone(obj);
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function cnNormalizeHeights_(raw) {
+  return CN_HEIGHT_CATS.map((cat, idx) => {
+    const it = Array.isArray(raw) && raw[idx] ? raw[idx] : {};
+    const status = CN_HEIGHT_STATUSES.includes(it.status) ? it.status : "PENDIENTE";
     const count = it.count === "" || it.count === null || it.count === undefined
       ? ""
-      : Math.max(0, toSafeNum_(it.count, 0));
+      : Math.max(0, cnNum_(it.count, 0));
     const pctEst = it.pctEst === "" || it.pctEst === null || it.pctEst === undefined
       ? ""
-      : Math.max(0, toSafeNum_(it.pctEst, 0));
+      : Math.max(0, cnNum_(it.pctEst, 0));
     return { cat, status, count, pctEst };
   });
 }
 
-function calcCapacityV2_(fisico, tramos) {
-  const f = fisico || {};
-  const list = Array.isArray(tramos) ? tramos : [];
-  const w = Math.max(0, toSafeNum_(f.w, 0));
-  const l = Math.max(0, toSafeNum_(f.l, 0));
-  const m = toSafeNum_(f.m, 0);
-  const s = toSafeNum_(f.s, 0);
-  const cap = Math.max(0, toSafeNum_(f.cap, 18));
+function cnCalcTramoQty_(tramo, fallbackCap, fallbackOri, fallbackPot, fallbackVar) {
+  const t = tramo || {};
+  const w = Math.max(0, cnNum_(t.w, 0));
+  const l = Math.max(0, cnNum_(t.l, 0));
+  const pmDelta = cnNum_(t.pmDelta, 0);
+  const loose = cnNum_(t.loose, 0);
+  const cap = Math.max(0, cnNum_(t.cap, fallbackCap || 18));
+  const ori = t.ori || fallbackOri || "Hor.";
+  const potName = cnNormPot_(t.potName || fallbackPot);
+  const varName = cnNormVar_(t.varName || fallbackVar);
+  const pos = Object.prototype.hasOwnProperty.call(CN_POS_ORDER, t.pos) ? t.pos : "Tramo";
 
-  const capPhys = Math.max(0, (w * l + m) * cap + s);
-  const trSum = list.reduce((acc, t) => acc + Math.max(0, toSafeNum_(t.qty, 0)), 0);
-  const stockDefSum = list.reduce(
-    (acc, t) => acc + (t.definitivo !== false ? Math.max(0, toSafeNum_(t.qty, 0)) : 0),
-    0
-  );
+  const hasDimsOrDelta = (w > 0 || l > 0 || pmDelta !== 0 || loose !== 0);
+  const qty = hasDimsOrDelta
+    ? ((w && l ? w * l : 0) + pmDelta) * cap + loose
+    : cnNum_(t.qty, 0);
+
+  const parts = [pos];
+  if (w || l) parts.push(`${w}×${l}`);
+  if (pmDelta) parts.push(`${pmDelta > 0 ? "+" : ""}${pmDelta}pm`);
+  if (loose) parts.push(`${loose > 0 ? "+" : ""}${loose}s`);
+  parts.push(`${cap}pm (${ori})`, potName);
+  if (varName) parts.push(`[${varName}]`);
 
   return {
-    w, l, m, s, cap,
-    capPhys,
-    trSum,
-    stockDefSum,
-    totalPlants: list.length ? trSum : capPhys
+    pos,
+    w,
+    l,
+    pmDelta,
+    loose,
+    cap,
+    ori,
+    potName,
+    varName,
+    definitivo: t.definitivo !== false,
+    origen: String(t.origen || "").trim(),
+    label: t.label || parts.join(" "),
+    qty: Math.round(qty)
   };
 }
 
-function validateAndMapV2(input) {
+/**
+ * Motor único de cálculo físico y de stock (equivale a calcCur + calcCapacityV2_).
+ */
+function computeCanteroMath_(input, options) {
+  const opts = options || {};
+  const fisico = input && input.fisico ? input.fisico : (input || {});
+  const w = Math.max(0, cnNum_(fisico.w, 0));
+  const l = Math.max(0, cnNum_(fisico.l, 0));
+  const m = cnNum_(fisico.m, 0);
+  const s = cnNum_(fisico.s, 0);
+  const cap = Math.max(0, cnNum_(input && input.cap != null ? input.cap : fisico.cap, 18));
+  const ori = (input && input.ori) || fisico.ori || "Hor.";
+  const potBase = cnNormPot_((input && input.pot) || fisico.potName || fisico.pot);
+  const varBase = cnNormVar_((input && input.varName) || fisico.varBase || fisico.v1Name);
+  const baseEsReferencia = Boolean(
+    opts.baseEsReferencia != null ? opts.baseEsReferencia : (input && input.baseEsReferencia)
+  );
+
+  const potHoldersNet = w * l + m;
+  const basePlants = potHoldersNet * cap;
+  const capPhysical = Math.round(basePlants + s);
+
+  const rawTramos = Array.isArray(input && input.tramos) ? input.tramos : [];
+  const tramos = rawTramos
+    .map(t => cnCalcTramoQty_(t, cap, ori, potBase, varBase))
+    .sort((a, b) => (CN_POS_ORDER[a.pos] ?? 9) - (CN_POS_ORDER[b.pos] ?? 9));
+
+  const tramosTotal = tramos.reduce((acc, t) => acc + t.qty, 0);
+  const stockDefTramos = tramos.reduce((acc, t) => acc + (t.definitivo ? t.qty : 0), 0);
+
+  let realPlants;
+  if (!tramos.length) {
+    realPlants = capPhysical;
+  } else if (baseEsReferencia) {
+    realPlants = tramosTotal;
+  } else {
+    realPlants = capPhysical + tramosTotal;
+  }
+
+  const varTotals = {};
+  const addVar = (v, qty) => {
+    const k = cnNormVar_(v);
+    if (!k || !qty) return;
+    varTotals[k] = (varTotals[k] || 0) + qty;
+  };
+
+  if (tramos.length) {
+    tramos.forEach(t => addVar(t.varName || varBase, t.qty));
+    if (!baseEsReferencia && capPhysical > 0) addVar(varBase, capPhysical);
+  } else if (capPhysical > 0) {
+    addVar(varBase, capPhysical);
+  }
+
+  const diffBaseVsTramos = capPhysical - tramosTotal;
+
+  return {
+    w, l, m, s, cap, ori, potBase, varBase,
+    potHoldersNet,
+    basePlants,
+    capPhysical,
+    tramos,
+    tramosTotal,
+    stockDefTramos,
+    realPlants,
+    diffBaseVsTramos,
+    varTotals
+  };
+}
+
+/**
+ * Duplica un cantero conservando su geometría y tramos, pero con ID estable nuevo
+ * y sin arrastrar estado de borrador ni edición.
+ */
+function duplicateCanteroRecord_(rec, newId, nowIso) {
+  const src = cnClone_(rec || {});
+  const ts = nowIso || new Date().toISOString();
+  const nextId = String(newId || "").trim();
+  if (!nextId) throw new Error("duplicateCanteroRecord_: se requiere newId.");
+
+  const copy = {
+    ...src,
+    id: nextId,
+    _draft: false,
+    draft: false,
+    createdAt: ts,
+    updatedAt: ts,
+    history: [{ at: ts, action: "duplicate", fromId: src.id || null, total: src.total || 0 }]
+  };
+  return copy;
+}
+
+/**
+ * Validador y mapeador unificado JSON v2 para CARGA_NAVES, CENTRAL, TABLERO e HISTORIAL_RELEVAMIENTOS.
+ */
+function validateAndMapControlNavesV2(input) {
   const errors = [];
   const warnings = [];
 
@@ -132,154 +202,117 @@ function validateAndMapV2(input) {
     try {
       payload = JSON.parse(input);
     } catch (_) {
-      return {
-        ok: false,
-        errors: ["JSON inválido: no se pudo parsear el texto."],
-        warnings: [],
-        meta: null,
-        sheets: null
-      };
+      return { ok: false, errors: ["JSON inválido."], warnings: [], meta: null, sheets: null };
     }
   }
-
   if (!payload || typeof payload !== "object") {
-    return { ok: false, errors: ["El payload debe ser un objeto JSON."], warnings: [], meta: null, sheets: null };
+    return { ok: false, errors: ["Payload inválido."], warnings: [], meta: null, sheets: null };
   }
-  if (payload.schemaVersion !== V2_SCHEMA_VERSION) {
-    errors.push(`Versión incompatible: se esperaba schemaVersion ${V2_SCHEMA_VERSION} y llegó ${payload.schemaVersion}.`);
+  if (payload.schemaVersion !== CN_SCHEMA_VERSION) {
+    errors.push(`Versión incompatible: se esperaba ${CN_SCHEMA_VERSION}.`);
   }
   if (!Array.isArray(payload.records)) {
-    errors.push("El campo 'records' debe ser un arreglo.");
+    errors.push("records debe ser un arreglo.");
   }
   if (errors.length) {
     return { ok: false, errors, warnings, meta: null, sheets: null };
   }
 
+  const baseEsReferencia = Boolean(payload.config && payload.config.baseEsReferencia);
   const target = payload.targetSheetSchema || {};
-  const cargaSheetName = target.cargaNavesSheet || "CARGA_NAVES";
-  const centralSheetName = target.centralSheet || "CENTRAL";
-  const tableroSheetName = target.tableroSheet || "TABLERO";
-  const historialSheetName = target.historialSheet || "HISTORIAL_RELEVAMIENTOS";
+  const cargaSheet = target.cargaNavesSheet || "CARGA_NAVES";
+  const centralSheet = target.centralSheet || "CENTRAL";
+  const tableroSheet = target.tableroSheet || "TABLERO";
+  const historialSheet = target.historialSheet || "HISTORIAL_RELEVAMIENTOS";
 
-  const cargaNavesRows = [];
+  const cargaRows = [];
   const centralRows = [];
   const historialRows = [];
-  const tableroByVar = {};
+  const tableroMap = {};
   const seenIds = new Set();
 
   payload.records.forEach((rec, idx) => {
-    const recLabel = rec && rec.label ? rec.label : `registro[${idx}]`;
+    const label = (rec && rec.label) || `registro[${idx}]`;
     if (!rec || typeof rec !== "object") {
-      errors.push(`${recLabel}: registro nulo o inválido.`);
+      errors.push(`${label}: registro nulo.`);
       return;
     }
-
     const id = String(rec.id || "").trim();
     if (!id) {
-      errors.push(`${recLabel}: falta 'id' estable.`);
+      errors.push(`${label}: falta id estable.`);
       return;
     }
-    if (seenIds.has(id)) {
-      warnings.push(`${recLabel}: id duplicado '${id}', se conserva pero conviene deduplicar.`);
-    }
+    if (seenIds.has(id)) warnings.push(`${label}: id duplicado '${id}'.`);
     seenIds.add(id);
 
-    const fisicoRaw = rec.fisico || {
-      w: rec.w, l: rec.l, m: rec.m, s: rec.s,
-      cap: rec.cap, ori: rec.ori, varBase: rec.varBase, potName: rec.potName
-    };
+    const isDraft = Boolean(rec.draft || rec._draft);
+    const math = computeCanteroMath_(rec, { baseEsReferencia });
 
-    const rawTramos = Array.isArray(rec.tramos) ? rec.tramos : [];
-    const tramos = rawTramos
-      .map((t, tIdx) => {
-        const pos = Object.prototype.hasOwnProperty.call(V2_POS_ORDER, t.pos) ? t.pos : "Fondo";
-        const varName = normVarName_(t.varName || fisicoRaw.varBase);
-        const rawQty = toSafeNum_(t.qty, 0);
-        const qty = Math.max(0, rawQty);
-        if (rawQty < 0) {
-          warnings.push(`${recLabel} tramo[${tIdx}]: cantidad negativa ajustada a 0.`);
-        }
-        return {
-          pos,
-          varName,
-          potName: String(t.potName || fisicoRaw.potName || "").trim(),
-          qty,
-          definitivo: t.definitivo !== false,
-          origen: String(t.origen || "").trim()
-        };
-      })
-      .sort((a, b) => (V2_POS_ORDER[a.pos] ?? 9) - (V2_POS_ORDER[b.pos] ?? 9));
-
-    const calc = calcCapacityV2_(fisicoRaw, tramos);
-    const totalPlants = calc.totalPlants;
-
-    if (tramos.length && calc.capPhys > 0 && Math.abs(calc.capPhys - calc.trSum) > calc.cap) {
-      warnings.push(`${recLabel}: suma de tramos (${calc.trSum}) difiere de capacidad física base (${calc.capPhys}).`);
+    if (math.tramos.length && math.capPhysical > 0 && !baseEsReferencia) {
+      warnings.push(`${label}: base física (${math.capPhysical}) y tramos (${math.tramosTotal}) suman juntos; revisar baseEsReferencia.`);
     }
 
-    const statsRaw = rec.stats || {};
-    const heights = normalizeHeightsV2_(rec.heights || statsRaw.heights);
-    let sumPctEst = 0;
-    let sumCountH = 0;
+    const stats = rec.stats || {};
+    const heights = cnNormalizeHeights_(rec.heights || stats.heights);
+    let sumPct = 0;
+    let sumCnt = 0;
     heights.forEach(h => {
       if (h.status === "NO_APLICA") return;
-      if (h.pctEst !== "") sumPctEst += toSafeNum_(h.pctEst, 0);
-      if (h.count !== "") sumCountH += toSafeNum_(h.count, 0);
+      if (h.pctEst !== "") sumPct += cnNum_(h.pctEst, 0);
+      if (h.count !== "") sumCnt += cnNum_(h.count, 0);
     });
-    if (sumPctEst > 100) {
-      warnings.push(`${recLabel}: porcentajes estimados de altura suman ${sumPctEst}% (>100%).`);
-    }
-    if (sumCountH > totalPlants) {
-      warnings.push(`${recLabel}: plantas contadas en alturas (${sumCountH}) superan total del cantero (${totalPlants}).`);
-    }
+    if (sumPct > 100) warnings.push(`${label}: alturas % > 100 (${sumPct}%).`);
+    if (sumCnt > math.realPlants) warnings.push(`${label}: alturas contadas (${sumCnt}) > plantas reales (${math.realPlants}).`);
 
-    const audit = rec.audit || {};
     const nowIso = new Date().toISOString();
+    const audit = rec.audit || {};
 
-    if (tramos.length) {
-      tramos.forEach(t => {
-        cargaNavesRows.push({
+    if (math.tramos.length) {
+      math.tramos.forEach(t => {
+        cargaRows.push({
           id_cantero: id,
           fecha: rec.fecha || "",
           nave: rec.nave || "",
-          label: recLabel,
-          lado: rec.lado || "Izquierdo",
+          label,
+          lado: rec.lado || "Izq",
           provisional: Boolean(rec.provisional),
-          draft: Boolean(rec.draft),
+          draft: isDraft,
           posicion: t.pos,
           variedad: t.varName,
           maceta: t.potName,
           cantidad: t.qty,
           definitivo: t.definitivo,
           origen: t.origen,
-          cap_fisica_base: calc.capPhys,
-          orientacion: fisicoRaw.ori || "Horizontal"
+          cap_fisica_base: math.capPhysical,
+          orientacion: t.ori
         });
-        if (t.definitivo && !rec.draft && t.varName) {
-          tableroByVar[t.varName] = (tableroByVar[t.varName] || 0) + t.qty;
+        if (t.definitivo && !isDraft && t.varName) {
+          tableroMap[t.varName] = (tableroMap[t.varName] || 0) + t.qty;
         }
       });
-    } else if (calc.capPhys > 0) {
-      const vBase = normVarName_(fisicoRaw.varBase);
-      cargaNavesRows.push({
+      if (!baseEsReferencia && !isDraft && math.capPhysical > 0 && math.varBase) {
+        tableroMap[math.varBase] = (tableroMap[math.varBase] || 0) + math.capPhysical;
+      }
+    } else if (math.capPhysical > 0) {
+      cargaRows.push({
         id_cantero: id,
         fecha: rec.fecha || "",
         nave: rec.nave || "",
-        label: recLabel,
-        lado: rec.lado || "Izquierdo",
+        label,
+        lado: rec.lado || "Izq",
         provisional: Boolean(rec.provisional),
-        draft: Boolean(rec.draft),
+        draft: isDraft,
         posicion: "Fondo",
-        variedad: vBase,
-        maceta: String(fisicoRaw.potName || "").trim(),
-        cantidad: calc.capPhys,
+        variedad: math.varBase,
+        maceta: math.potBase,
+        cantidad: math.capPhysical,
         definitivo: true,
         origen: "",
-        cap_fisica_base: calc.capPhys,
-        orientacion: fisicoRaw.ori || "Horizontal"
+        cap_fisica_base: math.capPhysical,
+        orientacion: math.ori
       });
-      if (!rec.draft && vBase) {
-        tableroByVar[vBase] = (tableroByVar[vBase] || 0) + calc.capPhys;
+      if (!isDraft && math.varBase) {
+        tableroMap[math.varBase] = (tableroMap[math.varBase] || 0) + math.capPhysical;
       }
     }
 
@@ -287,36 +320,43 @@ function validateAndMapV2(input) {
       id_cantero: id,
       fecha: rec.fecha || "",
       nave: rec.nave || "",
-      label: recLabel,
-      lado: rec.lado || "Izquierdo",
+      label,
+      lado: rec.lado || "Izq",
       provisional: Boolean(rec.provisional),
-      estado: rec.draft ? "BORRADOR" : "ACTIVO",
-      w: calc.w, l: calc.l, m: calc.m, s: calc.s, cap_pm: calc.cap,
-      cap_fisica: calc.capPhys,
-      total_plantas: totalPlants,
-      stock_definitivo: rec.draft ? 0 : (tramos.length ? calc.stockDefSum : calc.capPhys),
-      bajas_act: Math.max(0, toSafeNum_(statsRaw.bajasAct, 0)),
-      bajas_est_pct: Math.max(0, toSafeNum_(statsRaw.bajasEst, 0)),
-      sin_brotes: Math.max(0, toSafeNum_(statsRaw.sbCont, 0)),
-      tutoradas: Math.max(0, toSafeNum_(statsRaw.tutCont, 0)),
-      updated_at: audit.updatedAt || nowIso
+      estado: isDraft ? "BORRADOR" : "ACTIVO",
+      w: math.w,
+      l: math.l,
+      m: math.m,
+      s: math.s,
+      portamacetas_netos: math.potHoldersNet,
+      cap_pm: math.cap,
+      cap_fisica: math.capPhysical,
+      tramos_total: math.tramosTotal,
+      plantas_reales: math.realPlants,
+      stock_definitivo: isDraft ? 0 : (baseEsReferencia && math.tramos.length ? math.stockDefTramos : math.realPlants),
+      bajas_act: Math.max(0, cnNum_(stats.bajasAct, 0)),
+      bajas_est_pct: Math.max(0, cnNum_(stats.bajasEst, 0)),
+      sin_brotes: Math.max(0, cnNum_(stats.sbCont, 0)),
+      tutoradas: Math.max(0, cnNum_(stats.tutCont, 0)),
+      updated_at: audit.updatedAt || rec.updatedAt || nowIso
     });
 
+    const hist = audit.history || rec.history;
     historialRows.push({
       id_cantero: id,
-      label: recLabel,
+      label,
       fecha_relevamiento: rec.fecha || "",
-      alcance: statsRaw.scope || "general",
-      total_base: totalPlants,
-      alturas_pct_sum: sumPctEst,
-      alturas_count_sum: sumCountH,
+      alcance: stats.scope || "general",
+      total_base: math.realPlants,
+      alturas_pct_sum: sumPct,
+      alturas_count_sum: sumCnt,
       alturas_json: JSON.stringify(heights),
-      revisions: Array.isArray(audit.history || rec.history) ? (audit.history || rec.history).length : 0,
+      revisions: Array.isArray(hist) ? hist.length : 0,
       exported_at: payload.exportedAt || nowIso
     });
   });
 
-  const tableroRows = Object.entries(tableroByVar)
+  const tableroRows = Object.entries(tableroMap)
     .sort((a, b) => b[1] - a[1])
     .map(([variedad, stock_definitivo]) => ({ variedad, stock_definitivo }));
 
@@ -326,73 +366,15 @@ function validateAndMapV2(input) {
     warnings,
     meta: {
       schemaVersion: payload.schemaVersion,
-      sourceSystem: payload.sourceSystem || "unknown",
-      exportedAt: payload.exportedAt || null,
+      baseEsReferencia,
       recordsCount: payload.records.length,
-      cargaNavesCount: cargaNavesRows.length
+      cargaNavesCount: cargaRows.length
     },
     sheets: {
-      [cargaSheetName]: cargaNavesRows,
-      [centralSheetName]: centralRows,
-      [tableroSheetName]: tableroRows,
-      [historialSheetName]: historialRows
+      [cargaSheet]: cargaRows,
+      [centralSheet]: centralRows,
+      [tableroSheet]: tableroRows,
+      [historialSheet]: historialRows
     }
   };
 }
-  </script>
-
-  <script>
-    const jsCode = document.getElementById("v2-source").textContent.trim();
-    const codeBox = document.getElementById("codeBox");
-    const outBox = document.getElementById("outBox");
-    const statusBar = document.getElementById("statusBar");
-    codeBox.textContent = jsCode;
-
-    const apiFactory = new Function(`${jsCode}\nreturn { validateAndMapV2, calcCapacityV2_, normalizeHeightsV2_ };`);
-    const ControlNavesV2 = apiFactory();
-    window.ControlNavesV2 = ControlNavesV2;
-    window.validateAndMapV2 = ControlNavesV2.validateAndMapV2;
-
-    function runDemo() {
-      const sample = {
-        schemaVersion: 2,
-        sourceSystem: "control_naves_alta_prueba_v2",
-        exportedAt: new Date().toISOString(),
-        records: [{
-          id: "demo_1", fecha: "2026-12-21", nave: "Inv.-01", label: "Inv.-01 · Izq 1", lado: "Izquierdo",
-          fisico: { w: 10, l: 4, m: 0, s: 0, cap: 18, ori: "Horizontal", varBase: "CORATINA", potName: "Alber" },
-          tramos: [
-            { pos: "Fondo", varName: "CORATINA", potName: "Alber", qty: 360, definitivo: true, origen: "Cámara 1" },
-            { pos: "Frente", varName: "I18", potName: "Alber", qty: 180, definitivo: true, origen: "Inv.-01" }
-          ]
-        }]
-      };
-      const res = window.validateAndMapV2(sample);
-      statusBar.className = `status ${res.ok ? "ok-txt" : "err-txt"}`;
-      statusBar.textContent = res.ok
-        ? `OK · ${res.meta.cargaNavesCount} filas en CARGA_NAVES · Avisos: ${res.warnings.length}`
-        : `ERROR: ${res.errors.join(" | ")}`;
-      outBox.textContent = JSON.stringify(res, null, 2);
-    }
-
-    document.getElementById("btnRunDemo").addEventListener("click", runDemo);
-    document.getElementById("btnCopy").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(jsCode); }
-      catch (_) {
-        const ta = Object.assign(document.createElement("textarea"), { value: jsCode });
-        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
-      }
-      statusBar.className = "status ok-txt";
-      statusBar.textContent = "Código .js copiado al portapapeles.";
-    });
-    document.getElementById("btnDownload").addEventListener("click", () => {
-      const url = URL.createObjectURL(new Blob([jsCode], { type: "application/javascript;charset=utf-8" }));
-      const a = Object.assign(document.createElement("a"), { href: url, download: "validateAndMapV2.js" });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
-
-    runDemo();
-  </script>
-</body>
-</html>
