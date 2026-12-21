@@ -96,10 +96,8 @@
     </div>
   </header>
 
-  <!-- TAB 1: ALTA & CROQUIS -->
   <section id="tab-alta" class="grid-main">
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <!-- A -->
       <div class="card-box">
         <div class="sec-title">A · Identificación y ubicación</div>
         <div class="row3">
@@ -120,7 +118,6 @@
         <div class="note" id="previewTargets">Se creará: —</div>
       </div>
 
-      <!-- B -->
       <div class="card-box">
         <div class="sec-title">B · Cantidad de canteros iguales</div>
         <div class="row2">
@@ -139,7 +136,6 @@
         <div class="note">Cada cantero recibe identidad estable independiente y comienza sin relevamiento estadístico copiado.</div>
       </div>
 
-      <!-- C -->
       <div class="card-box">
         <div class="sec-title">
           <span>C · Calculadora física</span>
@@ -213,7 +209,6 @@
         <div class="note" id="calcSummary">Capacidad física: 0 · Plantas tramos: 0 · Diferencia: 0</div>
       </div>
 
-      <!-- D -->
       <div class="card-box">
         <div class="sec-title">D · Tramos y variedades (toma variedad/maceta/PM de arriba)</div>
         <div class="row3">
@@ -231,7 +226,6 @@
         <div id="tramosList" style="display:flex;flex-direction:column;gap:5px;"></div>
       </div>
 
-      <!-- Acciones continuas -->
       <div class="actions-bar">
         <button type="button" class="btn primary" id="btnSaveContinue">M+ SUMAR / Guardar</button>
         <button type="button" class="btn ok" id="btnSaveExit">Guardar y salir</button>
@@ -240,7 +234,6 @@
       </div>
     </div>
 
-    <!-- E · RESUMEN Y CROQUIS -->
     <div style="display:flex;flex-direction:column;gap:10px;">
       <div class="card-box">
         <div class="sec-title">E · Resumen y Croquis proporcional</div>
@@ -273,7 +266,6 @@
     </div>
   </section>
 
-  <!-- TAB 2: SECCIÓN F · RELEVAMIENTO ESTADÍSTICO & ALTURAS -->
   <section id="tab-stats" class="card-box hidden">
     <div class="sec-title">F · Relevamiento estadístico inicial y Motor de alturas</div>
     <div class="row3">
@@ -303,7 +295,6 @@
     <div class="note">Adaptador predictivo de prueba: no inventa fórmulas de cierre de Control NAVES; expone el remanente pendiente y permite conectar <code>adapterPredictivoControlNaves()</code> en <code>Codigo_dev.gs</code>.</div>
   </section>
 
-  <!-- TAB 3: PRUEBAS & DATOS DEMO -->
   <section id="tab-qa" class="card-box hidden">
     <div class="sec-title">Pruebas de entorno aislado y datos de demostración</div>
     <div class="row3">
@@ -376,7 +367,6 @@ function showToast(msg, prev) {
   showToast._t = setTimeout(() => $("toast").classList.remove("show"), 4200);
 }
 
-// Adaptador enchufable: NO inventa reglas de cierre de Control NAVES
 function adapterPredictivoControlNaves(rows, totalBase) {
   const enteredPct = rows.reduce((a, r) => a + (+r.pctEst || 0), 0);
   const countedSum = rows.reduce((a, r) => a + (+r.count || 0), 0);
@@ -477,7 +467,6 @@ function render() {
   $("kpiBajas").textContent = `${fmt(bajasAct)} / ${bajasEst}%`;
   $("kpiFlags").textContent = `${fmt(sbCont)} / ${fmt(tutCont)}`;
 
-  // Croquis
   const izq = [], der = [], prov = [];
   const varTotals = {};
   state.records.forEach(r => {
@@ -505,7 +494,6 @@ function render() {
     return `<span class="badge" style="background:${st.bg};color:${st.fg}">${esc(v)} ${fmt(q)}</span>`;
   }).join("") || `<span class="note">Sin variedades en stock aún</span>`;
 
-  // Alturas & predictivos
   const pred = adapterPredictivoControlNaves(state.heights, c.totalPlants);
   $("remInfo").textContent = `Ingresado: ${pred.enteredPct}% · Remanente pendiente: ${pred.remainingPct}%`;
   $("heightsTable").querySelector("tbody").innerHTML = pred.rows.map((r, i) => `
@@ -565,7 +553,6 @@ function saveRecords(exitAfter, asDraft) {
         }
       });
     });
-    // Flujo continuo: autoincrementar número y NO cerrar el formulario
     const stepN = $("dosLados").checked ? 1 : (+$("cantCanteros").value || 1);
     $("numCantero").value = (+$("numCantero").value || 1) + stepN;
   }
@@ -619,13 +606,11 @@ function runQaChecks() {
   $("qaResults").innerHTML = checks.map(([name, ok]) => `<div class="qa-item"><span>${esc(name)}</span><span class="${ok?"pass":""}">${ok?"OK":"FALLO"}</span></div>`).join("");
 }
 
-// Init selects
 $("fechaOp").value = "2026-12-20";
 $("naveSel").innerHTML = NAVES_DEMO.map(n => `<option>${esc(n)}</option>`).join("");
 $("varBase").innerHTML = Object.keys(VAR_COLORS).map(v => `<option>${esc(v)}</option>`).join("");
 $("potBase").innerHTML = POTS_DEMO.map(p => `<option>${esc(p)}</option>`).join("");
 
-// Listeners
 document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
   ["alta","stats","qa"].forEach(id => $(`tab-${id}`).classList.toggle("hidden", id !== t.dataset.tab));
